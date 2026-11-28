@@ -89,7 +89,7 @@ function zeichneStriche(k, striche, b, h) {
 
 const bauPdf = async (p, meldung) => { const d = await bauPdfDok(p, meldung); return d.fertig(d.titel); };
 async function bauPdfDok(p, meldung) {
-  const bloecke = await bauDokument(p), abdruck = await fingerabdruck(p);
+  const bloecke = await bauDokument(p), abdruck = await fingerabdruck(p), logo = await logoFuerPdf();
   const d = new PDF_B.Dokument(), L = 50, R = d.B - 50, BR = R - L, UNTEN = d.H - 62;
   const grau = MARKE.pdf.leise, petrol = MARKE.pdf.primaer;
   let y = 60;
@@ -183,11 +183,13 @@ async function bauPdfDok(p, meldung) {
       }
     }
   }
-  const n = d.seiten.length;
+  const n = d.seiten.length; let logoNr = null;
   d.seiten.forEach((s, i) => {
     d.s = s;
-    /* Kopf jeder Seite: Dachmarke links, Produkt rechts. Sobald das Original-Logo da ist, kommt es an diese Stelle. */
-    d.text(L, 32, MARKE.dachmarke, 9.5, { fett: true, farbe: petrol });
+    /* Kopf jeder Seite: Haussymbol und Dachmarke links, Produkt rechts. */
+    let xm = L;
+    if (logo) { if (logoNr == null) logoNr = d.bildDazu(logo, MARKE.logoPdfMass[0], MARKE.logoPdfMass[1]); const hb = 16, bb = hb * MARKE.logoPdfMass[0] / MARKE.logoPdfMass[1]; d.bild(logoNr, L, 19, bb, hb); xm = L + bb + 7; }
+    d.text(xm, 32, MARKE.dachmarke, 9.5, { fett: true, farbe: petrol });
     const pr = MARKE.produkt; d.text(R - PDF_B.breite(pr, 8.5), 32, pr, 8.5, { farbe: grau });
     d.linie(L, 40, R, 40, 0.6, MARKE.pdf.sekundaer);
     d.linie(L, d.H - 46, R, d.H - 46, 0.4);

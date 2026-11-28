@@ -124,30 +124,29 @@ Das dunkle Erscheinungsbild folgt der Geräte-Einstellung. Es nutzt dieselbe ruh
 
 ## Logo
 
-**Das Original-Logo fehlt noch.** Bis es da ist, steht überall nur der Name „Mein Vermieterbüro“ als Text. Es wurde kein eigenes Symbol gezeichnet.
+Das Logo (rundes Zeichen mit Hausdach, vier Fensterflächen, Schriftzug und Slogan) stammt derzeit aus dem LinkedIn-Profilbild (800 × 800 px).
+Es wurde **nicht neu gestaltet**, nur zugeschnitten und verkleinert. Für die Stores wird die Originaldatei (am besten SVG) gebraucht.
 
-Benötigte Varianten aus dem Original (nicht neu gestalten):
-
-| Variante | Einsatz | Datei (Vorschlag) |
+| Datei | Inhalt | Einsatz |
 |---|---|---|
-| Logo hell | Startseite, Startbild auf hellem Grund | `marke/logo-hell.svg` |
-| Logo dunkel | dunkles Erscheinungsbild | `marke/logo-dunkel.svg` |
-| Haussymbol allein | App-Symbol, Navigation | `marke/symbol.svg` |
-| Logo für PDF | Kopf jeder PDF-Seite | `marke/logo-pdf.png` |
-| App-Symbol | nur Haussymbol, kein kleiner Schriftzug | `icon-180.png`, `icon-512.png`, später 1024 px für die Stores |
+| `marke/logo-360.png` | ganzes rundes Logo, außen durchsichtig | Startseite, Startbild |
+| `marke/symbol.png` | nur das Haussymbol (Dach, Schornstein, Fenster), durchsichtig | Navigation auf dem iPad |
+| `marke/symbol-pdf.jpg` | Haussymbol auf Weiß | Kopf jeder PDF-Seite |
+| `icon-180.png`, `icon-512.png` | Haussymbol auf Weiß, ohne Schrift | App-Symbol |
+| `marke/app-symbol-1024-entwurf.png` | wie oben, 1024 px | Entwurf für die Stores; hochgerechnet, daher mit Original neu erzeugen |
 
-Einbau: Dateien ablegen, in `marke.js` bei `MARKE.logo` eintragen und in `sw.js` bei `DATEIEN` ergänzen.
-
-Das jetzige App-Symbol (Schlüssel) ist nur eine Übergangslösung in der Markenfarbe Primary.
+Im dunklen Erscheinungsbild steht das Symbol auf einer hellen Fläche, weil es kein helles Logo gibt.
+Eine eigene Variante für dunkle Hintergründe sollte aus dem Original erstellt werden.
+Einbau neuer Dateien: in `marke.js` bei `MARKE.logo` eintragen und in `sw.js` bei `DATEIEN` ergänzen.
 
 ## Startbild
 
-Beim Öffnen steht sofort ein ruhiges Startbild da (Dachmarke, Produktname, Slogan), bis die App gezeichnet ist. Es steht direkt in `index.html`, ohne Wartezeit und ohne Animation.
+Beim Öffnen steht sofort ein ruhiges Startbild da (Logo, Produktname, Slogan), bis die App gezeichnet ist. Es steht direkt in `index.html`, ohne Wartezeit und ohne Animation.
 Hintergrund- und Themenfarbe im Manifest sind Background #F4F3EE. Für die Store-Fassung (eigene Hülle) kommt das Startbild mit dem Original-Logo als Bilddatei dazu.
 
 ## PDF-Protokolle
 
-- Kopf jeder Seite: „Mein Vermieterbüro“ in Primary links, „Mein Übergabebüro“ rechts, feine Linie in Secondary.
+- Kopf jeder Seite: Haussymbol und „Mein Vermieterbüro“ in Primary links, „Mein Übergabebüro“ rechts, feine Linie in Secondary.
 - Überschriften in Primary, Tabellenköpfe auf Secondary Light, Linien in Border, Text in Text Primary.
 - Fuß: Adresse, Datum, Seitenzahl, Prüfsumme und meinvermieterbuero.de.
 - Schrift im PDF bleibt Helvetica (ist in jedem PDF-Programm vorhanden, keine eingebettete Datei nötig).

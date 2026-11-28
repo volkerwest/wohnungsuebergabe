@@ -10,9 +10,10 @@ const MARKE = {
   slogan2: 'Werte erhalten. Zukunft gestalten.',
   botschaft: 'Mehr Zeit für das Wesentliche.',
   /* Plätze für das Original-Logo. Solange hier nichts steht, zeigt die App nur den Schriftzug als Text.
-     Später z. B.: { hell: 'marke/logo-hell.svg', dunkel: 'marke/logo-dunkel.svg', symbol: 'marke/symbol.svg' }
+     Quelle derzeit: Profilbild bei LinkedIn (800 px). Für die Stores die Originaldatei (SVG) einsetzen.
      Neue Dateien auch in sw.js (DATEIEN) eintragen, damit sie ohne Netz da sind. */
-  logo: {},
+  logo: { hell: 'marke/logo-360.png', symbol: 'marke/symbol.png', pdf: 'marke/symbol-pdf.jpg' },
+  logoPdfMass: [360, 184], /* Breite und Höhe von symbol-pdf.jpg in Pixeln */
   /* Markenfarben als Zahlen (0 bis 1) für das PDF. Gleiche Werte wie in app.css. */
   pdf: {
     primaer: [0x36 / 255, 0x59 / 255, 0x4d / 255],     /* Primary #36594D */
@@ -38,9 +39,16 @@ const PRO = {
 };
 
 /* Logo-Zeichen für die Oberfläche. Ohne Original-Logo nur der Name als Text, kein nachgebautes Symbol. */
+/* Logo fürs PDF als JPEG-Bytes, einmal geladen (liegt offline im Speicher der App). */
+let logoPdfBytes = null;
+async function logoFuerPdf() {
+  if (logoPdfBytes || !MARKE.logo.pdf) return logoPdfBytes;
+  try { const r = await fetch(MARKE.logo.pdf); if (r.ok) logoPdfBytes = new Uint8Array(await r.arrayBuffer()); } catch (e) { /* dann nur Schriftzug */ }
+  return logoPdfBytes;
+}
 function markenZeichen(variante) {
   const dunkel = matchMedia('(prefers-color-scheme: dark)').matches;
-  const datei = MARKE.logo[variante] || MARKE.logo[dunkel ? 'dunkel' : 'hell'];
-  if (datei) return h('img', { class: 'marke-logo', src: datei, alt: MARKE.dachmarke });
+  const datei = MARKE.logo[variante] || MARKE.logo[dunkel ? 'dunkel' : 'hell'] || MARKE.logo.hell;
+  if (datei) return h('img', { class: 'marke-logo' + (variante === 'symbol' ? ' marke-symbol' : ''), src: datei, alt: MARKE.dachmarke });
   return h('span', { class: 'marke-wort' }, MARKE.dachmarke);
 }

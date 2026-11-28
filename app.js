@@ -235,7 +235,7 @@ async function zeigeProtokoll(id, k) {
 }
 function malen() {
   const ab = abschnitte(), i = ab.findIndex(a => a[0] === abschnitt), n = ab[i + 1];
-  const nav = h('nav', { class: 'nav', 'aria-label': 'Abschnitte' }, ab.map(([k, t]) => h('button', { type: 'button', class: k === abschnitt ? 'aktiv' : '', 'aria-current': k === abschnitt ? 'step' : null, onclick: () => gehe(P.id, k) }, h('span', { class: 'punkt' + (fertig(k) ? ' ok' : '') }, fertig(k) && icon('haken')), t)));
+  const nav = h('nav', { class: 'nav', 'aria-label': 'Abschnitte' }, h('div', { class: 'nav-marke' }, markenZeichen('symbol')), ab.map(([k, t]) => h('button', { type: 'button', class: k === abschnitt ? 'aktiv' : '', 'aria-current': k === abschnitt ? 'step' : null, onclick: () => gehe(P.id, k) }, h('span', { class: 'punkt' + (fertig(k) ? ' ok' : '') }, fertig(k) && icon('haken')), t)));
   const inhalt = ANSICHT[abschnitt]();
   $app.replaceChildren(
     h('header', { class: 'kopf' }, h('button', { type: 'button', class: 'rund', 'aria-label': 'Zur Übersicht', onclick: () => gehe() }, icon('zurueck')),

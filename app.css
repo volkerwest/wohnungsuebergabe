@@ -254,3 +254,9 @@ img.gross{max-height:55vh;margin:0 auto;display:block;border-radius:var(--r-feld
 .startbild .marke-wort{font-size:var(--gr-h2)}
 .startbild strong{font-size:var(--gr-h1);font-weight:var(--gew-titel);letter-spacing:-.01em}
 .startbild p{color:var(--leise);margin:0}
+.start-kopf .marke-logo{width:88px;height:88px;margin-bottom:var(--a2)}
+.startbild-logo{width:160px;height:160px;margin-bottom:var(--a3)}
+.nav-marke{padding:0 var(--a3) var(--a4)}
+.nav-marke .marke-symbol{height:36px;width:auto}
+@media (prefers-color-scheme:dark){.nav-marke .marke-symbol{background:var(--papier);border-radius:var(--r-klein);padding:6px 8px;box-sizing:content-box;height:28px}}
+@media (max-width:819px){.nav-marke{display:none}}
