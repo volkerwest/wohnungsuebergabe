@@ -77,7 +77,7 @@ async function bauDokument(p) {
 const nl = s => (s ? '\n' + s : '');
 
 function zeichneStriche(k, striche, b, h) {
-  k.lineCap = k.lineJoin = 'round'; k.strokeStyle = '#0d1a59'; k.fillStyle = '#0d1a59';
+  k.lineCap = k.lineJoin = 'round'; k.strokeStyle = MARKE.tinte; k.fillStyle = MARKE.tinte;
   for (const z of striche) {
     if (z.length === 1) { k.beginPath(); k.arc(z[0][0] * b, z[0][1] * h, Math.max(1, b * 0.003), 0, 7); k.fill(); continue; }
     for (let i = 1; i < z.length; i++) {
@@ -91,7 +91,7 @@ const bauPdf = async (p, meldung) => { const d = await bauPdfDok(p, meldung); re
 async function bauPdfDok(p, meldung) {
   const bloecke = await bauDokument(p), abdruck = await fingerabdruck(p);
   const d = new PDF_B.Dokument(), L = 50, R = d.B - 50, BR = R - L, UNTEN = d.H - 62;
-  const grau = [0.38, 0.44, 0.48], petrol = [0.05, 0.37, 0.4];
+  const grau = MARKE.pdf.leise, petrol = MARKE.pdf.primaer;
   let y = 60;
   const platz = h => { if (y + h > UNTEN) { d.neueSeite(); y = 56; } };
   const absatz = (text, gr, opt) => { for (const z of PDF_B.umbruch(text, BR, gr, opt && opt.fett)) { platz(gr * 1.45); d.text(L, y + gr, z, gr, opt); y += gr * 1.45; } };
@@ -104,7 +104,7 @@ async function bauPdfDok(p, meldung) {
       if (n * lh + 10 > UNTEN - y && (n <= 12 || UNTEN - y < 5 * lh)) { d.neueSeite(); y = 56; if (kopfzeile) kopfzeile(); }
       const passt = Math.max(1, Math.min(n, Math.floor((UNTEN - y - 10) / lh)));
       const h = passt * lh + 10;
-      if (kopf) d.flaeche(L, y, BR, h, [0.92, 0.95, 0.95]);
+      if (kopf) d.flaeche(L, y, BR, h, MARKE.pdf.kopfFlaeche);
       let x = L;
       rest.forEach((z, i) => { z.slice(0, passt).forEach((t, j) => d.text(x + 4, y + 5 + gr + j * lh - 0.5, t, gr, { fett: !!kopf, farbe: kopf ? grau : undefined })); x += breiten[i]; });
       y += h; d.linie(L, y, R, y, 0.4);
@@ -155,7 +155,7 @@ async function bauPdfDok(p, meldung) {
           let yy = zeileY + 40; d.text(x, yy, 'Unterschrift verweigert', 10, { fett: true });
           for (const z of PDF_B.umbruch(it.u.grund, sb, 8.5).slice(0, 4)) { yy += 11; d.text(x, yy, z, 8.5); }
         }
-        d.linie(x, zeileY + 84, x + sb, zeileY + 84, 0.7, [0.3, 0.35, 0.38]);
+        d.linie(x, zeileY + 84, x + sb, zeileY + 84, 0.7, MARKE.pdf.leise);
         d.text(x, zeileY + 96, PDF_B.umbruch(it.name, sb, 10.5, true)[0], 10.5, { fett: true });
         d.text(x, zeileY + 108, it.rolle, 9.5, { farbe: grau });
         d.text(x, zeileY + 119, it.u ? [it.u.ort, zeitDe(it.u.zeit)].filter(Boolean).join(', ') : 'noch nicht unterschrieben', 9.5, { farbe: grau });
@@ -185,10 +185,16 @@ async function bauPdfDok(p, meldung) {
   }
   const n = d.seiten.length;
   d.seiten.forEach((s, i) => {
-    d.s = s; d.linie(L, d.H - 46, R, d.H - 46, 0.4);
+    d.s = s;
+    /* Kopf jeder Seite: Dachmarke links, Produkt rechts. Sobald das Original-Logo da ist, kommt es an diese Stelle. */
+    d.text(L, 32, MARKE.dachmarke, 9.5, { fett: true, farbe: petrol });
+    const pr = MARKE.produkt; d.text(R - PDF_B.breite(pr, 8.5), 32, pr, 8.5, { farbe: grau });
+    d.linie(L, 40, R, 40, 0.6, MARKE.pdf.sekundaer);
+    d.linie(L, d.H - 46, R, d.H - 46, 0.4);
     d.text(L, d.H - 34, PDF_B.umbruch(`${adresse(p)}${p.objekt.wohnung ? ', ' + p.objekt.wohnung : ''} · ${datumDe(p.termin.datum)}`, BR - 80, 8)[0], 8, { farbe: grau });
     const t = `Seite ${i + 1} von ${n}`; d.text(R - PDF_B.breite(t, 8), d.H - 34, t, 8, { farbe: grau });
-    d.text(L, d.H - 23, 'Prüfsumme ' + abdruck, 6, { farbe: [0.6, 0.64, 0.67] });
+    d.text(L, d.H - 23, 'Prüfsumme ' + abdruck, 6, { farbe: MARKE.pdf.hauch });
+    const dm = MARKE.domain; d.text(R - PDF_B.breite(dm, 6.5), d.H - 23, dm, 6.5, { farbe: grau });
   });
   d.titel = `${p.art === 'auszug' ? 'Abnahmeprotokoll' : 'Übergabeprotokoll'} ${adresse(p)}`;
   return d;

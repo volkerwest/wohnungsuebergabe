@@ -49,7 +49,7 @@ const PDF_B = (() => {
     neueSeite() { this.s = { ops: [], cmds: [], bilder: new Set() }; this.seiten.push(this.s); }
     farbe(f) { return f.map(x => n2(x)).join(' '); }
     text(x, y, s, gr, opt) {
-      const { fett = false, farbe = [0.1, 0.13, 0.16] } = opt || {};
+      const { fett = false, farbe = MARKE.pdf.text } = opt || {};
       s = String(s); if (!s) return;
       this.s.cmds.push(['t', x, y, s, gr, fett, farbe]);
       if (!geht(s)) { this.textBild(x, y, s, gr, fett, farbe); return; }
@@ -67,7 +67,7 @@ const PDF_B = (() => {
       const a = new Uint8Array(roh.length); for (let i = 0; i < roh.length; i++) a[i] = roh.charCodeAt(i);
       this.bild(this.bildDazu(a, c.width, c.height), x, y - gr, b, h, true);
     }
-    linie(x1, y1, x2, y2, st = 0.5, farbe = [0.75, 0.78, 0.8]) {
+    linie(x1, y1, x2, y2, st = 0.5, farbe = MARKE.pdf.linie) {
       this.s.cmds.push(['l', x1, y1, x2, y2, st, farbe]);
       this.s.ops.push(`${this.farbe(farbe)} RG ${n2(st)} w ${n2(x1)} ${n2(this.H - y1)} m ${n2(x2)} ${n2(this.H - y2)} l S`);
     }
@@ -111,7 +111,7 @@ const PDF_B = (() => {
       obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
       obj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
       let t16 = 'FEFF'; for (let i = 0; i < titel.length; i++) t16 += titel.charCodeAt(i).toString(16).padStart(4, '0');
-      obj(5, `<< /Title <${t16}> /Producer (Wohnungsuebergabe) >>`);
+      obj(5, `<< /Title <${t16}> /Producer (Mein Uebergabebuero - Mein Vermieterbuero) >>`);
       this.bilder.forEach((b, i) => obj(b0 + i, `<< /Type /XObject /Subtype /Image /Width ${b.w} /Height ${b.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${b.bytes.length} >>\nstream\n`, b.bytes, '\nendstream'));
       this.seiten.forEach((s, i) => {
         const x = [...s.bilder].map(k => `/I${k} ${b0 + k} 0 R`).join(' ');

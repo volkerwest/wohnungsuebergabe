@@ -137,13 +137,13 @@ const fotosWeg = async ids => { for (const id of ids) await DB.fotoWeg(id); };
 /* ---------- Liste ---------- */
 async function zeigeListe() {
   await jetztSichern(); P = null;
-  let alle; try { alle = await DB.liste(); } catch (e) { $app.replaceChildren(h('main', { class: 'start' }, h('h1', {}, 'Wohnungsübergabe'), h('p', {}, 'Der Speicher des Geräts ist nicht erreichbar. Bitte den privaten Modus ausschalten und die App neu öffnen.'))); return; }
+  let alle; try { alle = await DB.liste(); } catch (e) { $app.replaceChildren(h('main', { class: 'start' }, h('h1', {}, MARKE.produkt), h('p', {}, 'Der Speicher des Geräts ist nicht erreichbar. Bitte den privaten Modus ausschalten und die App neu öffnen.'))); return; }
   alle = alle.map(pruefeProtokoll);
   alle.sort((a, b) => b.geaendert.localeCompare(a.geaendert));
   const alleinstehend = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const imp = h('input', { type: 'file', accept: '.json,application/json,text/plain,.txt', class: 'vh', 'aria-label': 'Datei öffnen', onchange: async e => { const d = e.target.files[0]; e.target.value = ''; if (d) await importieren(d); } });
   $app.replaceChildren(h('main', { class: 'start' },
-    h('header', { class: 'start-kopf' }, h('h1', {}, 'Wohnungsübergabe'), h('p', { class: 'leise' }, 'Alle Angaben und Fotos bleiben auf diesem Gerät.')),
+    h('header', { class: 'start-kopf' }, markenZeichen('navigation'), h('h1', {}, MARKE.produkt), h('p', { class: 'slogan' }, MARKE.slogan), h('p', { class: 'klein' }, 'Alle Angaben und Fotos bleiben auf diesem Gerät.')),
     !alleinstehend && /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && h('div', { class: 'tipp' }, h('b', {}, 'Bitte zuerst installieren. '), 'In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Nur so bleiben die Daten sicher gespeichert und die App läuft ohne Netz.'),
     h('div', { class: 'start-akt' }, knopf('Neues Protokoll', neu, 'pri gross', 'plus'), h('label', { class: 'btn gross' }, 'Datei öffnen', imp)),
     alle.length ? h('ul', { class: 'liste' }, alle.map(p => {
@@ -153,7 +153,7 @@ async function zeigeListe() {
         h('span', { class: 'e-neben' }, h('span', {}, datumDe(p.termin.datum)), h('span', { class: 'pille ' + st[1] }, st[0])), icon('weiter')));
     })) : h('p', { class: 'leer' }, 'Noch kein Protokoll angelegt.'),
     alle.length > 0 && h('p', { class: 'klein' }, 'Zum Löschen einen Eintrag von rechts nach links wischen.'),
-    h('p', { class: 'fuss' }, 'Version 1.4.0')));
+    h('footer', { class: 'start-fuss' }, h('p', { class: 'fuss' }, `${MARKE.produkt} · Version 1.5.0 · ${PRO.stufe()}`), h('p', { class: 'fuss' }, `Ein Angebot von ${MARKE.dachmarke} · ${MARKE.botschaft}`))));
   scrollTo(0, 0);
 }
 /* Von rechts nach links wischen legt „Löschen“ frei. Gelöscht wird erst nach einer Rückfrage. */
