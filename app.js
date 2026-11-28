@@ -16,7 +16,7 @@ function h(tag, props, ...kinder) {
 const ICON = {
   zurueck: 'M15 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', kamera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z',
   bild: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01', weg: 'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12', teilen: 'M12 15V4M8 8l4-4 4 4M6 12v8h12v-8',
-  weiter: 'M9 5l7 7-7 7', haken: 'M5 12.5l4.5 4.5L19 7.5', schloss: 'M6 11h12v9H6zM9 11V8a3 3 0 016 0v3', kreuz: 'M6 6l12 12M18 6L6 18', stift: 'M4 20l1-4L16 5l3 3L8 19z', mikro: 'M12 4a2.5 2.5 0 00-2.5 2.5v5a2.5 2.5 0 005 0v-5A2.5 2.5 0 0012 4zM6 11a6 6 0 0012 0M12 17v3M9 20h6'
+  weiter: 'M9 5l7 7-7 7', haken: 'M5 12.5l4.5 4.5L19 7.5', schloss: 'M6 11h12v9H6zM9 11V8a3 3 0 016 0v3', kreuz: 'M6 6l12 12M18 6L6 18', stift: 'M4 20l1-4L16 5l3 3L8 19z', haus: 'M3 10.5L12 3l9 7.5M5 9v12h14V9M10 21v-6h4v6', liste: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01', mehr: 'M12 21a9 9 0 100-18 9 9 0 000 18zM8 12h.01M12 12h.01M16 12h.01', ordner: 'M3 6.5V19h18V8.5h-9l-2-2z', mikro: 'M12 4a2.5 2.5 0 00-2.5 2.5v5a2.5 2.5 0 005 0v-5A2.5 2.5 0 0012 4zM6 11a6 6 0 0012 0M12 17v3M9 20h6'
 };
 function icon(n) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true');
@@ -134,27 +134,84 @@ async function fotoZeigen(ids, id, danach, dok) {
 }
 const fotosWeg = async ids => { for (const id of ids) await DB.fotoWeg(id); };
 
-/* ---------- Liste ---------- */
-async function zeigeListe() {
-  await jetztSichern(); P = null;
-  let alle; try { alle = await DB.liste(); } catch (e) { $app.replaceChildren(h('main', { class: 'start' }, h('h1', {}, MARKE.produkt), h('p', {}, 'Der Speicher des Geräts ist nicht erreichbar. Bitte den privaten Modus ausschalten und die App neu öffnen.'))); return; }
-  alle = alle.map(pruefeProtokoll);
-  alle.sort((a, b) => b.geaendert.localeCompare(a.geaendert));
-  const alleinstehend = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+/* ---------- Hauptseiten mit unterer Leiste: Start, Protokolle, Neu, Mehr ---------- */
+const TABS = [['start', 'Start', 'haus'], ['protokolle', 'Protokolle', 'liste'], ['neu', 'Neu', 'plus'], ['mehr', 'Mehr', 'mehr']];
+let herkunft = 'start', filter = 'alle';
+function seite(k) { const z = k === 'start' ? '#/' : '#/' + k; if (location.hash === z || (z === '#/' && !location.hash)) weg(); else location.hash = z; }
+const zeigeListe = () => zeigeHaupt(herkunft);
+function tabLeiste(aktiv) {
+  return h('nav', { class: 'tabs', 'aria-label': 'Hauptnavigation' }, TABS.map(([k, t, ic]) => h('button', {
+    type: 'button', class: 'tab' + (k === aktiv ? ' aktiv' : '') + (k === 'neu' ? ' tab-neu' : ''), 'aria-current': k === aktiv ? 'page' : null,
+    onclick: () => (k === 'neu' ? neu() : seite(k))
+  }, h('span', { class: 'tab-ic' }, icon(ic)), h('span', {}, t))));
+}
+const statusVon = p => (istUnterschrieben(p) ? (dokumente(p).every(d => dokFertig(p, d)) ? ['Unterschrieben', 'ok'] : ['Unterschrift fehlt noch', 'warn']) : ['In Arbeit', '']);
+const eintragKnopf = p => {
+  const st = statusVon(p);
+  return h('button', { type: 'button', class: 'eintrag', onclick: () => gehe(p.id, 'verlauf') },
+    h('span', { class: 'e-haupt' }, h('b', {}, p.objekt.strasse || 'Ohne Adresse'), h('span', { class: 'leise' }, [ARTEN[p.art], p.personen.filter(x => x.rolle.startsWith('Mieter')).map(x => x.name).filter(Boolean).join(', ')].filter(Boolean).join(' · '))),
+    h('span', { class: 'e-neben' }, h('span', {}, datumDe(p.termin.datum)), h('span', { class: 'pille ' + st[1] }, st[0])), icon('weiter'));
+};
+const dateiOeffnen = (text, kl) => {
   const imp = h('input', { type: 'file', accept: '.json,application/json,text/plain,.txt', class: 'vh', 'aria-label': 'Datei öffnen', onchange: async e => { const d = e.target.files[0]; e.target.value = ''; if (d) await importieren(d); } });
-  $app.replaceChildren(h('main', { class: 'start' },
-    h('header', { class: 'start-kopf' }, markenZeichen('navigation'), h('h1', {}, MARKE.produkt), h('p', { class: 'slogan' }, MARKE.slogan), h('p', { class: 'klein' }, 'Alle Angaben und Fotos bleiben auf diesem Gerät.')),
-    !alleinstehend && /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && h('div', { class: 'tipp' }, h('b', {}, 'Bitte zuerst installieren. '), 'In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Nur so bleiben die Daten sicher gespeichert und die App läuft ohne Netz.'),
-    h('div', { class: 'start-akt' }, knopf('Neues Protokoll', neu, 'pri gross', 'plus'), h('label', { class: 'btn gross' }, 'Datei öffnen', imp)),
-    alle.length ? h('ul', { class: 'liste' }, alle.map(p => {
-      const st = istUnterschrieben(p) ? (dokumente(p).every(d => dokFertig(p, d)) ? ['Unterschrieben', 'ok'] : ['Unterschrift fehlt noch', 'warn']) : ['In Arbeit', ''];
-      return wischbar(p, h('button', { type: 'button', class: 'eintrag', onclick: () => gehe(p.id, 'verlauf') },
-        h('span', { class: 'e-haupt' }, h('b', {}, p.objekt.strasse || 'Ohne Adresse'), h('span', { class: 'leise' }, [ARTEN[p.art], p.personen.filter(x => x.rolle.startsWith('Mieter')).map(x => x.name).filter(Boolean).join(', ')].filter(Boolean).join(' · '))),
-        h('span', { class: 'e-neben' }, h('span', {}, datumDe(p.termin.datum)), h('span', { class: 'pille ' + st[1] }, st[0])), icon('weiter')));
-    })) : h('p', { class: 'leer' }, 'Noch kein Protokoll angelegt.'),
-    alle.length > 0 && h('p', { class: 'klein' }, 'Zum Löschen einen Eintrag von rechts nach links wischen.'),
-    h('footer', { class: 'start-fuss' }, h('p', { class: 'fuss' }, `${MARKE.produkt} · Version 1.5.0 · ${PRO.stufe()}`), h('p', { class: 'fuss' }, `Ein Angebot von ${MARKE.dachmarke} · ${MARKE.botschaft}`))));
+  return h('label', { class: 'btn ' + (kl || '') }, icon('ordner'), text || 'Datei öffnen', imp);
+};
+const istInstalliert = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const installTipp = () => !istInstalliert() && /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && h('div', { class: 'tipp' }, h('b', {}, 'Bitte zuerst installieren. '), 'In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Nur so bleiben die Daten sicher gespeichert und die App läuft ohne Netz.');
+const markenFuss = () => h('footer', { class: 'start-fuss' }, h('p', { class: 'fuss' }, `${MARKE.produkt} · Version 1.6.0 · ${PRO.stufe()}`), h('p', { class: 'fuss' }, `Ein Angebot von ${MARKE.dachmarke} · ${MARKE.botschaft}`));
+
+async function zeigeHaupt(k) {
+  await jetztSichern(); P = null; herkunft = k;
+  let alle; try { alle = await DB.liste(); } catch (e) { $app.replaceChildren(h('main', { class: 'start' }, h('h1', {}, MARKE.produkt), h('p', {}, 'Der Speicher des Geräts ist nicht erreichbar. Bitte den privaten Modus ausschalten und die App neu öffnen.'))); return; }
+  alle = alle.map(pruefeProtokoll).sort((a, b) => b.geaendert.localeCompare(a.geaendert));
+  const inhalt = k === 'protokolle' ? seiteProtokolle(alle) : k === 'mehr' ? seiteMehr() : seiteStart(alle);
+  $app.replaceChildren(h('main', { class: 'start haupt' }, inhalt), tabLeiste(k));
   scrollTo(0, 0);
+}
+function seiteStart(alle) {
+  const offen = alle.filter(p => statusVon(p)[0] !== 'Unterschrieben'), fertigN = alle.length - offen.length;
+  return [
+    h('header', { class: 'start-kopf' }, markenZeichen('navigation'), h('h1', {}, MARKE.produkt), h('p', { class: 'slogan' }, MARKE.slogan), h('p', { class: 'klein' }, 'Alle Angaben und Fotos bleiben auf diesem Gerät.')),
+    installTipp(),
+    h('div', { class: 'start-akt' }, knopf('Neues Protokoll', neu, 'pri gross', 'plus')),
+    alle.length > 0 && h('div', { class: 'kacheln' },
+      h('button', { type: 'button', class: 'kachel', onclick: () => { filter = 'arbeit'; seite('protokolle'); } }, h('b', {}, String(offen.length)), h('span', {}, 'in Arbeit')),
+      h('button', { type: 'button', class: 'kachel', onclick: () => { filter = 'fertig'; seite('protokolle'); } }, h('b', {}, String(fertigN)), h('span', {}, 'unterschrieben'))),
+    h('section', { class: 'stapel-v' }, h('h2', {}, offen.length ? 'Weitermachen' : 'Zuletzt bearbeitet'),
+      alle.length ? h('ul', { class: 'liste' }, (offen.length ? offen : alle).slice(0, 3).map(p => h('li', {}, eintragKnopf(p))))
+        : h('p', { class: 'leer' }, 'Noch kein Protokoll angelegt. Tippe auf „Neues Protokoll“.'),
+      alle.length > 3 && knopf('Alle Protokolle', () => { filter = 'alle'; seite('protokolle'); }, '', 'liste')),
+    markenFuss()
+  ];
+}
+function seiteProtokolle(alle) {
+  const F = [['alle', 'Alle'], ['arbeit', 'In Arbeit'], ['fertig', 'Unterschrieben']];
+  const passt = p => filter === 'alle' || (filter === 'fertig') === (statusVon(p)[0] === 'Unterschrieben');
+  const liste = alle.filter(passt);
+  return [
+    h('header', { class: 'start-kopf' }, h('h1', {}, 'Protokolle')),
+    alle.length > 0 && h('div', { class: 'wahl filter', role: 'group', 'aria-label': 'Anzeigen' }, F.map(([w, t]) => h('button', { type: 'button', class: filter === w ? 'an' : '', 'aria-pressed': String(filter === w), onclick: () => { filter = w; zeigeHaupt('protokolle'); } }, t))),
+    liste.length ? h('ul', { class: 'liste' }, liste.map(p => wischbar(p, eintragKnopf(p))))
+      : h('p', { class: 'leer' }, alle.length ? 'Hier ist gerade nichts.' : 'Noch kein Protokoll angelegt.'),
+    liste.length > 0 && h('p', { class: 'klein' }, 'Zum Löschen einen Eintrag von rechts nach links wischen.'),
+    h('div', { class: 'start-akt' }, knopf('Neues Protokoll', neu, 'pri', 'plus'), dateiOeffnen())
+  ];
+}
+function seiteMehr() {
+  const platz = h('p', { class: 'klein' });
+  if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { if (e.usage != null) platz.textContent = `Belegt auf diesem Gerät: ${(e.usage / 1048576).toFixed(1).replace('.', ',')} MB.`; }).catch(() => {});
+  return [
+    h('header', { class: 'start-kopf' }, h('h1', {}, 'Mehr')),
+    installTipp(),
+    karte(h('h2', {}, 'Daten und Sicherung'),
+      h('p', {}, 'Alle Angaben, Fotos und Unterschriften bleiben auf diesem Gerät. Es gibt kein Konto und keine Cloud.'), platz,
+      h('p', { class: 'klein' }, 'Eine Sicherungsdatei erstellst du im Protokoll unter „PDF und E-Mail“. Mit „Datei öffnen“ holst du sie z. B. auf dem iPad wieder herein.'),
+      h('div', { class: 'knopfzeile' }, dateiOeffnen('Sicherungsdatei öffnen'))),
+    karte(h('h2', {}, 'Einsprechen und Texte'), h('p', { class: 'klein' }, 'Bei Mängeln, Bemerkungen und Vereinbarungen kannst du Text einsprechen. „Ordentlichen Text machen“ ordnet ihn.'), h('details', { class: 'ki' }, h('summary', {}, 'KI einrichten'), kiFelder())),
+    karte(h('h2', {}, 'Basis und Pro'), h('p', {}, `Du nutzt die ${PRO.stufe()}.`), h('p', { class: 'klein' }, 'Eine Pro-Freischaltung per einmaligem Kauf ist geplant. Bis dahin sind alle Funktionen frei nutzbar.')),
+    karte(h('div', { class: 'ueber' }, markenZeichen('navigation'), h('div', { class: 'stapel-v' }, h('h2', {}, MARKE.produkt), h('p', { class: 'klein' }, `Version 1.6.0 · Ein Angebot von ${MARKE.dachmarke}`), h('p', { class: 'klein' }, MARKE.domain))),
+      h('p', { class: 'slogan' }, MARKE.slogan2))
+  ];
 }
 /* Von rechts nach links wischen legt „Löschen“ frei. Gelöscht wird erst nach einer Rückfrage. */
 function wischbar(p, eintrag) {
@@ -238,7 +295,7 @@ function malen() {
   const nav = h('nav', { class: 'nav', 'aria-label': 'Abschnitte' }, h('div', { class: 'nav-marke' }, markenZeichen('symbol')), ab.map(([k, t]) => h('button', { type: 'button', class: k === abschnitt ? 'aktiv' : '', 'aria-current': k === abschnitt ? 'step' : null, onclick: () => gehe(P.id, k) }, h('span', { class: 'punkt' + (fertig(k) ? ' ok' : '') }, fertig(k) && icon('haken')), t)));
   const inhalt = ANSICHT[abschnitt]();
   $app.replaceChildren(
-    h('header', { class: 'kopf' }, h('button', { type: 'button', class: 'rund', 'aria-label': 'Zur Übersicht', onclick: () => gehe() }, icon('zurueck')),
+    h('header', { class: 'kopf' }, h('button', { type: 'button', class: 'rund', 'aria-label': 'Zurück', onclick: () => gehe() }, icon('zurueck')),
       h('div', { class: 'kopf-t' }, h('b', {}, P.objekt.strasse || ARTEN[P.art]), h('span', {}, UNTERTITEL[P.art])), h('span', { id: 'stand', class: 'stand' }, stand)),
     h('div', { class: 'rahmen' }, nav, h('main', { class: 'inhalt' }, h('h1', {}, ab[i][1]),
       !['verlauf', 'uebergabe', 'unterschrift', 'versand'].includes(abschnitt) && gesperrt() && h('div', { class: 'tipp' }, icon('schloss'), h('span', {}, 'Das Protokoll ist unterschrieben und gesperrt. '), knopf('Zum Ändern entsperren', () => entsperren(), 'klein-b')),
@@ -594,10 +651,11 @@ if (window.visualViewport) {
   vv.addEventListener('resize', setze); vv.addEventListener('scroll', setze);
 }
 /* ---------- Wege ---------- */
-function gehe(id, k) { const z = id ? `#/${id}/${k}` : '#/'; if (location.hash === z) weg(); else location.hash = z; }
+function gehe(id, k) { if (!id) return seite(herkunft); const z = `#/${id}/${k}`; if (location.hash === z) weg(); else location.hash = z; }
 function weg() {
   document.querySelectorAll('.huelle,.sig-huelle').forEach(e => e.remove()); document.documentElement.classList.remove('fest');
-  const m = /^#\/([^/]+)\/(\w+)/.exec(location.hash); if (m) zeigeProtokoll(m[1], m[2]); else zeigeListe();
+  const m = /^#\/([^/]+)\/(\w+)/.exec(location.hash), t = /^#\/(protokolle|mehr)$/.exec(location.hash);
+  if (m) zeigeProtokoll(m[1], m[2]); else zeigeHaupt(t ? t[1] : 'start');
 }
 window.addEventListener('hashchange', weg);
 vorbereiten().then(weg);

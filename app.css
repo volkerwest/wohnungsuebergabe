@@ -39,7 +39,7 @@
   --schatten-1:0 1px 2px rgba(45,52,48,.05),0 1px 3px rgba(45,52,48,.04);
   --schatten-2:0 12px 32px rgba(45,52,48,.16);--schatten-seite:0 1px 6px rgba(0,0,0,.3);
   /* Touch-Flächen */
-  --touch:48px;
+  --touch:48px;--tab-hoehe:56px;--gr-tab:13px;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
@@ -260,3 +260,21 @@ img.gross{max-height:55vh;margin:0 auto;display:block;border-radius:var(--r-feld
 .nav-marke .marke-symbol{height:36px;width:auto}
 @media (prefers-color-scheme:dark){.nav-marke .marke-symbol{background:var(--papier);border-radius:var(--r-klein);padding:6px 8px;box-sizing:content-box;height:28px}}
 @media (max-width:819px){.nav-marke{display:none}}
+
+/* ---------- Untere Navigationsleiste (Start, Protokolle, Neu, Mehr) ---------- */
+.haupt{padding-bottom:calc(var(--tab-hoehe) + var(--a6) + env(safe-area-inset-bottom))}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;gap:var(--a1);background:var(--flaeche);border-top:1px solid var(--linie);box-shadow:0 -1px 8px rgba(45,52,48,.05);padding:var(--a1) calc(var(--a2) + env(safe-area-inset-right)) calc(var(--a1) + env(safe-area-inset-bottom)) calc(var(--a2) + env(safe-area-inset-left))}
+.tab{flex:1 1 0;max-width:150px;min-height:var(--tab-hoehe);display:grid;justify-items:center;align-content:center;gap:2px;padding:var(--a1);border:0;border-radius:var(--r-feld);background:none;color:var(--leise);font-size:var(--gr-tab);font-weight:var(--gew-knopf);cursor:pointer;touch-action:manipulation}
+.tab-ic{display:grid;place-items:center;width:40px;height:30px;border-radius:var(--r-pille)}
+.tab.aktiv{color:var(--akz)}.tab.aktiv .tab-ic{background:var(--akz-hell)}
+.tab-neu .tab-ic{background:var(--akz);color:var(--akz-text)}
+.tab-neu{color:var(--akz)}
+@media (hover:hover){.tab:hover{color:var(--akz)}.tab-neu:hover .tab-ic{background:var(--akz-hover)}}
+body:has(.tabs) .toast{bottom:calc(var(--tab-hoehe) + var(--a5) + env(safe-area-inset-bottom))}
+/* Start: zwei ruhige Zahlen, keine Diagramme */
+.kacheln{display:grid;grid-template-columns:1fr 1fr;gap:var(--a3)}
+.kachel{display:grid;gap:2px;text-align:left;padding:var(--a4);background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--r-karte);box-shadow:var(--schatten-1);color:var(--leise);cursor:pointer;min-height:var(--touch)}
+.kachel b{font-size:var(--gr-h1);color:var(--text);line-height:1.1}
+.filter{align-self:start;justify-self:start}
+.filter button{min-width:0}
+.ueber{display:flex;align-items:center;gap:var(--a4)}.ueber .marke-logo{width:72px;height:72px;flex:none}

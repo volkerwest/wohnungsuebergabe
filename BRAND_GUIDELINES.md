@@ -117,6 +117,7 @@ Das dunkle Erscheinungsbild folgt der Geräte-Einstellung. Es nutzt dieselbe ruh
 - **Eingabefelder**: weiß, Rahmen Border, Rundung 12, beim Antippen Rahmen in Primary plus Fokusring.
 - **Karten**: weiß, Rahmen Border, Rundung 16, Innenabstand 24 (iPhone 16), dezenter Schatten.
 - **Navigation**: iPad als Seitenleiste, iPhone als waagerechte Leiste. Aktiver Abschnitt mit Secondary Light und Primary-Schrift. Erledigt-Punkte in Success.
+- **Untere Leiste** (ab 1.6.0): Start, Protokolle, Neu, Mehr. Weiße Fläche mit feiner Linie oben, aktive Seite in Primary mit hellgrüner Pille hinter dem Icon, „Neu“ als grüner Kreis. Höhe 56 px (`--tab-hoehe`), Schrift 13 px (`--gr-tab`). Im geöffneten Protokoll ist die Leiste ausgeblendet, dort führt der Zurück-Pfeil zur vorherigen Seite.
 - **Dialoge**: Rundung 20, Schatten, abgedunkelter Hintergrund.
 - **Status**: „Unterschrieben“ grün, „Unterschrift fehlt noch“ ocker, „In Arbeit“ Primary auf Secondary Light. Mängel in hellem Rot.
 - **Icons**: eigene Linien-Icons im Stil von Lucide (24er Raster, Strichstärke 2, runde Enden), direkt im Code. Keine fremde Bibliothek.
