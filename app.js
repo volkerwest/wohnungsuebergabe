@@ -158,7 +158,7 @@ const dateiOeffnen = (text, kl) => {
 };
 const istInstalliert = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const installTipp = () => !istInstalliert() && /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && h('div', { class: 'tipp' }, h('b', {}, 'Bitte zuerst installieren. '), 'In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Nur so bleiben die Daten sicher gespeichert und die App läuft ohne Netz.');
-const markenFuss = () => h('footer', { class: 'start-fuss' }, h('p', { class: 'fuss' }, `${MARKE.produkt} · Version 1.6.0 · ${PRO.stufe()}`), h('p', { class: 'fuss' }, `Ein Angebot von ${MARKE.dachmarke} · ${MARKE.botschaft}`));
+const markenFuss = () => h('footer', { class: 'start-fuss' }, h('p', { class: 'fuss' }, `${MARKE.produkt} · Version 1.6.1 · ${PRO.stufe()}`), h('p', { class: 'fuss' }, `Ein Angebot von ${MARKE.dachmarke} · ${MARKE.botschaft}`));
 
 async function zeigeHaupt(k) {
   await jetztSichern(); P = null; herkunft = k;
@@ -207,9 +207,9 @@ function seiteMehr() {
       h('p', {}, 'Alle Angaben, Fotos und Unterschriften bleiben auf diesem Gerät. Es gibt kein Konto und keine Cloud.'), platz,
       h('p', { class: 'klein' }, 'Eine Sicherungsdatei erstellst du im Protokoll unter „PDF und E-Mail“. Mit „Datei öffnen“ holst du sie z. B. auf dem iPad wieder herein.'),
       h('div', { class: 'knopfzeile' }, dateiOeffnen('Sicherungsdatei öffnen'))),
-    karte(h('h2', {}, 'Einsprechen und Texte'), h('p', { class: 'klein' }, 'Bei Mängeln, Bemerkungen und Vereinbarungen kannst du Text einsprechen. „Ordentlichen Text machen“ ordnet ihn.'), h('details', { class: 'ki' }, h('summary', {}, 'KI einrichten'), kiFelder())),
+    karte(h('h2', {}, 'Einsprechen und Texte'), h('p', { class: 'klein' }, 'Bei Mängeln, Bemerkungen und Vereinbarungen kannst du Text einsprechen. „Ordentlichen Text machen“ ordnet ihn direkt auf dem Gerät.')),
     karte(h('h2', {}, 'Basis und Pro'), h('p', {}, `Du nutzt die ${PRO.stufe()}.`), h('p', { class: 'klein' }, 'Eine Pro-Freischaltung per einmaligem Kauf ist geplant. Bis dahin sind alle Funktionen frei nutzbar.')),
-    karte(h('div', { class: 'ueber' }, markenZeichen('navigation'), h('div', { class: 'stapel-v' }, h('h2', {}, MARKE.produkt), h('p', { class: 'klein' }, `Version 1.6.0 · Ein Angebot von ${MARKE.dachmarke}`), h('p', { class: 'klein' }, MARKE.domain))),
+    karte(h('div', { class: 'ueber' }, markenZeichen('navigation'), h('div', { class: 'stapel-v' }, h('h2', {}, MARKE.produkt), h('p', { class: 'klein' }, `Version 1.6.1 · Ein Angebot von ${MARKE.dachmarke}`), h('p', { class: 'klein' }, MARKE.domain))),
       h('p', { class: 'slogan' }, MARKE.slogan2))
   ];
 }
