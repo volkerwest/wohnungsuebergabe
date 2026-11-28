@@ -16,7 +16,7 @@ function h(tag, props, ...kinder) {
 const ICON = {
   zurueck: 'M15 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', kamera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z',
   bild: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01', weg: 'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12', teilen: 'M12 15V4M8 8l4-4 4 4M6 12v8h12v-8',
-  weiter: 'M9 5l7 7-7 7', haken: 'M5 12.5l4.5 4.5L19 7.5', schloss: 'M6 11h12v9H6zM9 11V8a3 3 0 016 0v3', kreuz: 'M6 6l12 12M18 6L6 18', stift: 'M4 20l1-4L16 5l3 3L8 19z'
+  weiter: 'M9 5l7 7-7 7', haken: 'M5 12.5l4.5 4.5L19 7.5', schloss: 'M6 11h12v9H6zM9 11V8a3 3 0 016 0v3', kreuz: 'M6 6l12 12M18 6L6 18', stift: 'M4 20l1-4L16 5l3 3L8 19z', mikro: 'M12 4a2.5 2.5 0 00-2.5 2.5v5a2.5 2.5 0 005 0v-5A2.5 2.5 0 0012 4zM6 11a6 6 0 0012 0M12 17v3M9 20h6'
 };
 function icon(n) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true');
@@ -78,7 +78,11 @@ function feld(label, obj, key, opt) {
   } else {
     ein = h('input', { ...gemein, type: o.typ || 'text', inputmode: o.modus || null, autocomplete: 'off', autocapitalize: o.typ === 'email' ? 'none' : (o.gross || 'sentences'), autocorrect: o.roh ? 'off' : null, spellcheck: o.roh ? 'false' : null }); ein.value = obj[key] || '';
   }
-  return h('div', { class: 'feld ' + (o.kl || '') }, h('label', { for: id }, label), ein);
+  const mik = o.typ === 'lang' && !gemein.disabled && h('button', { type: 'button', class: 'btn klein-b einsprech', 'aria-label': 'Einsprechen: ' + label, onclick: async () => {
+    const text = await einsprechen(label, textartVon(key)); if (!text) return;
+    const neu = [(obj[key] || '').trim(), text].filter(Boolean).join('\n'); obj[key] = neu; ein.value = neu; await speichern(true); toast('Text übernommen');
+  } }, icon('mikro'), 'Einsprechen');
+  return h('div', { class: 'feld ' + (o.kl || '') }, mik ? h('div', { class: 'feld-kopf' }, h('label', { for: id }, label), mik) : h('label', { for: id }, label), ein);
 }
 const reihe = (...k) => h('div', { class: 'reihe' }, k);
 const karte = (...k) => h('section', { class: 'karte' }, k);
@@ -149,7 +153,7 @@ async function zeigeListe() {
         h('span', { class: 'e-neben' }, h('span', {}, datumDe(p.termin.datum)), h('span', { class: 'pille ' + st[1] }, st[0])), icon('weiter')));
     })) : h('p', { class: 'leer' }, 'Noch kein Protokoll angelegt.'),
     alle.length > 0 && h('p', { class: 'klein' }, 'Zum Löschen einen Eintrag von rechts nach links wischen.'),
-    h('p', { class: 'fuss' }, 'Version 1.3.0')));
+    h('p', { class: 'fuss' }, 'Version 1.4.0')));
   scrollTo(0, 0);
 }
 /* Von rechts nach links wischen legt „Löschen“ frei. Gelöscht wird erst nach einer Rückfrage. */
@@ -584,6 +588,11 @@ async function einzugAnlegen() {
   } catch (e) { fehler(e, 'Das Einzugsprotokoll konnte nicht angelegt werden.'); }
 }
 
+/* Dialoge rücken über die Bildschirmtastatur, damit ihre Knöpfe erreichbar bleiben. */
+if (window.visualViewport) {
+  const vv = window.visualViewport, setze = () => { const s = document.documentElement.style, gezoomt = vv.scale > 1.05; s.setProperty('--tast', (gezoomt ? 0 : Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))) + 'px'); s.setProperty('--oben', (gezoomt ? 0 : Math.max(0, Math.round(vv.offsetTop))) + 'px'); };
+  vv.addEventListener('resize', setze); vv.addEventListener('scroll', setze);
+}
 /* ---------- Wege ---------- */
 function gehe(id, k) { const z = id ? `#/${id}/${k}` : '#/'; if (location.hash === z) weg(); else location.hash = z; }
 function weg() {
