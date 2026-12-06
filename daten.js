@@ -71,7 +71,7 @@ function neuesProtokoll(art) {
   };
 }
 /* Wohnungsgeberbestätigung nach § 19 Bundesmeldegesetz. Eigenes Schriftstück nur für den neuen Mieter, mit eigener Unterschrift. */
-const WGB_FELDER = ['geberName', 'geberAnschrift', 'eigentuemer', 'eigentuemerName', 'eigentuemerAnschrift', 'einzug', 'personen', 'aussteller', 'ausstellerName'];
+const WGB_FELDER = ['geberName', 'geberAnschrift', 'eigentuemer', 'eigentuemerName', 'eigentuemerAnschrift', 'einzug', 'personen', 'aussteller', 'ausstellerName', 'mitProtokoll'];
 const neueWgb = () => ({ ...Object.fromEntries(WGB_FELDER.map(k => [k, ''])), eigentuemer: 'ja', aussteller: 'Wohnungsgeber', unterschrift: null });
 const hatWgb = p => p.art !== 'auszug';
 /* Leere Felder aus dem Protokoll füllen. Nimmt nie Angaben des bisherigen Mieters. */

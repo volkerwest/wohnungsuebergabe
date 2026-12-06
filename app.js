@@ -161,7 +161,7 @@ const dateiOeffnen = (text, kl) => {
 };
 const istInstalliert = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const installTipp = () => !istInstalliert() && /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && h('div', { class: 'tipp' }, h('b', {}, 'Bitte zuerst installieren. '), 'In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Nur so bleiben die Daten sicher gespeichert und die App läuft ohne Netz.');
-const markenFuss = () => h('footer', { class: 'start-fuss' }, h('p', { class: 'fuss' }, `${MARKE.produkt} · Version 1.8.0 · ${PRO.stufe()}`), h('p', { class: 'fuss' }, `Ein Angebot von ${MARKE.dachmarke} · ${MARKE.botschaft}`));
+const markenFuss = () => h('footer', { class: 'start-fuss' }, h('p', { class: 'fuss' }, `${MARKE.produkt} · Version 1.9.0 · ${PRO.stufe()}`), h('p', { class: 'fuss' }, `Ein Angebot von ${MARKE.dachmarke} · ${MARKE.botschaft}`));
 
 async function zeigeHaupt(k) {
   await jetztSichern(); P = null; herkunft = k;
@@ -212,7 +212,7 @@ function seiteMehr() {
       h('div', { class: 'knopfzeile' }, dateiOeffnen('Sicherungsdatei öffnen'))),
     karte(h('h2', {}, 'Einsprechen und Texte'), h('p', { class: 'klein' }, 'Bei Mängeln, Bemerkungen und Vereinbarungen kannst du Text einsprechen. „Ordentlichen Text machen“ ordnet ihn.'), h('details', { class: 'ki' }, h('summary', {}, 'KI einrichten'), kiFelder())),
     karte(h('h2', {}, 'Basis und Pro'), h('p', {}, `Du nutzt die ${PRO.stufe()}.`), h('p', { class: 'klein' }, 'Eine Pro-Freischaltung per einmaligem Kauf ist geplant. Bis dahin sind alle Funktionen frei nutzbar.')),
-    karte(h('div', { class: 'ueber' }, markenZeichen('navigation'), h('div', { class: 'stapel-v' }, h('h2', {}, MARKE.produkt), h('p', { class: 'klein' }, `Version 1.8.0 · Ein Angebot von ${MARKE.dachmarke}`), h('p', { class: 'klein' }, MARKE.domain))),
+    karte(h('div', { class: 'ueber' }, markenZeichen('navigation'), h('div', { class: 'stapel-v' }, h('h2', {}, MARKE.produkt), h('p', { class: 'klein' }, `Version 1.9.0 · Ein Angebot von ${MARKE.dachmarke}`), h('p', { class: 'klein' }, MARKE.domain))),
       h('p', { class: 'slogan' }, MARKE.slogan2))
   ];
 }
@@ -485,13 +485,43 @@ function dokKarte(dok) {
       P.pdfZeiten[dok] = new Date().toISOString(); await speichern(true); zeigePdf();
     } catch (e) { m.remove(); if (kn) kn.disabled = false; fehler(e, 'Das PDF konnte nicht erstellt werden.'); }
   };
+  /* Übergabe: die unterschriebene Wohnungsgeberbestätigung kann in dieselbe Mail. Ihr PDF wird vorher gebaut,
+     weil das Teilen-Menü direkt nach dem Fingertipp aufgehen muss. */
+  const wgbMoeglich = dok === 'einzug' && hatWgb(P), wgbFertig = () => wgbMoeglich && !!P.wgb.unterschrift;
+  const mitWgb = () => wgbFertig() && P.wgb.mitProtokoll !== 'nein';
+  let wgbBaut = false;
+  const wgbVorbereiten = async () => {
+    if (!mitWgb() || pdfs.wgb || wgbBaut) return; wgbBaut = true; const p = P;
+    try { const v = wgbSicht(p), d = await bauPdfDok(v); if (P !== p) return; pdfDoks.wgb = d; pdfs.wgb = new File([d.fertig(d.titel)], dateiname(v, 'pdf'), { type: 'application/pdf' }); P.pdfZeiten.wgb = new Date().toISOString(); await speichern(true); }
+    catch (e) { console.error(e); } finally { wgbBaut = false; }
+    if (box.isConnected && pdfs[dok]) zeigePdf();
+  };
+  const wgbZeile = () => {
+    if (!wgbMoeglich) return null;
+    if (!wgbFertig()) return h('li', {}, h('div', {}, h('span', {}, 'Die Wohnungsgeberbestätigung ist noch nicht unterschrieben und kann darum nicht mit in die Mail.'), knopf('Zur Bestätigung', () => gehe(P.id, 'wgb'), 'klein-b')));
+    const kh = h('input', { type: 'checkbox', checked: mitWgb(), onchange: e => { P.wgb.mitProtokoll = e.target.checked ? '' : 'nein'; speichern(); zeigePdf(); } });
+    return h('li', {}, h('label', { class: 'haekchen' }, kh, h('span', {}, 'Wohnungsgeberbestätigung in derselben Mail mitschicken')));
+  };
+  const senden = () => {
+    const mit = mitWgb();
+    if (mit && !pdfs.wgb) { wgbVorbereiten(); return h('p', { class: 'leise', role: 'status' }, 'Bestätigung wird angehängt …'); }
+    const dateien = mit ? [pdfs[dok], pdfs.wgb] : [pdfs[dok]];
+    return knopf('Per E-Mail senden', () => mitAdressen(adr, async () => {
+      if (await teilen(dateien, betreff(q, mit), mailtext(q, mit)) === true && P) {
+        const z = new Date().toISOString(); let neu = false;
+        for (const d of mit ? [dok, 'wgb'] : [dok]) if (!P.versendet[d]) { P.versendet[d] = z; neu = true; }
+        if (neu) await speichern(true);
+      }
+    }), 'pri gross', 'teilen');
+  };
   const zeigePdf = () => {
     const f = pdfs[dok], mb = (f.size / 1048576).toFixed(1).replace('.', ',');
     box.replaceChildren(h('div', { class: 'stapel-v' }, h('p', {}, h('b', {}, f.name), h('span', { class: 'leise' }, ` · ${mb} MB`)),
       f.size > 18e6 && h('div', { class: 'tipp' }, 'Das PDF ist groß. Manche Postfächer nehmen nur bis 20 MB an. Apple Mail bietet dann „Mail Drop“ an.'),
       h('ol', { class: 'schritte' },
         h('li', {}, h('div', {}, adr.length ? [h('span', { class: 'adr' }, adr.join(', ')), knopf('Adressen kopieren', async () => { try { await navigator.clipboard.writeText(adr.join(', ')); toast('Adressen kopiert'); } catch (e) { hinweis('Bitte von Hand kopieren', adr.join(', ')); } })] : 'Keine E-Mail-Adresse eingetragen.')),
-        h('li', {}, h('div', {}, h('span', {}, adr.length ? 'Tippe auf „Per E-Mail senden“. Die Adressen werden dabei automatisch kopiert. Mail auswählen, ins Feld „Kopie“ oder „An“ tippen, „Einsetzen“ wählen, senden.' : 'PDF teilen, Mail auswählen, Adresse eintragen, senden.'), knopf('Per E-Mail senden', () => mitAdressen(adr, async () => { if (await teilen(f, betreff(q), mailtext(q)) === true && P && !P.versendet[dok]) { P.versendet[dok] = new Date().toISOString(); await speichern(true); } }), 'pri gross', 'teilen')))),
+        wgbZeile(),
+        h('li', {}, h('div', {}, h('span', {}, adr.length ? 'Tippe auf „Per E-Mail senden“. Die Adressen werden dabei automatisch kopiert. Mail auswählen, ins Feld „Kopie“ oder „An“ tippen, „Einsetzen“ wählen, senden.' : 'PDF teilen, Mail auswählen, Adresse eintragen, senden.'), senden()))),
       h('div', { class: 'knopfzeile' }, knopf('PDF ansehen', () => pdfAnsehen(dok)), knopf('PDF sichern', () => laden(f)), knopf('Neu erstellen', () => { delete pdfs[dok]; delete pdfDoks[dok]; malenHier(); }))));
   };
   if (pdfs[dok]) zeigePdf(); else box.append(knopf('PDF erstellen', los, 'pri gross'));
@@ -517,8 +547,8 @@ async function alsBeides() {
   P.verlauf.push(...alt.filter(x => x.gruppe === 'Eigene Schritte')); P.pdfZeiten = {}; pdfs = {};
   await speichern(true); malen();
 }
-const betreff = q => `${DOKNAME[q.art]} ${adresse(q)}, ${datumDe(q.termin.datum)}`;
-const mailtext = q => `Guten Tag,\n\nanbei ${q.art === 'wgb' ? 'die' : 'das'} ${DOKNAME[q.art]} der Wohnung ${adresse(q)} vom ${datumDe(q.termin.datum)}.\n\nMit freundlichen Grüßen\n${q.personen.filter(x => x.rolle === 'Vermieter' && x.name).map(x => x.name).join(' und ')}`;
+const betreff = (q, mitWgb) => `${DOKNAME[q.art]}${mitWgb ? ' und Wohnungsgeberbestätigung' : ''} ${adresse(q)}, ${datumDe(q.termin.datum)}`;
+const mailtext = (q, mitWgb) => `Guten Tag,\n\nanbei ${q.art === 'wgb' ? 'die' : 'das'} ${DOKNAME[q.art]} der Wohnung ${adresse(q)} vom ${datumDe(q.termin.datum)}.${mitWgb ? '\n\nAußerdem im Anhang: die Wohnungsgeberbestätigung für die Anmeldung beim Bürgeramt. Bitte innerhalb von zwei Wochen nach dem Einzug anmelden.' : ''}${q.art === 'wgb' ? '\n\nBitte damit innerhalb von zwei Wochen nach dem Einzug beim Bürgeramt anmelden.' : ''}\n\nMit freundlichen Grüßen\n${q.personen.filter(x => x.rolle === 'Vermieter' && x.name).map(x => x.name).join(' und ')}`;
 
 function wahl(werte, obj, key, name, dok) {
   const g = h('div', { class: 'wahl', role: 'group', 'aria-label': name });
@@ -685,6 +715,7 @@ async function laden(f) {
 }
 async function teilen(f, titel, text) {
   const pruef = d => { try { return !!navigator.share && (!navigator.canShare || navigator.canShare(d)); } catch (e) { return false; } };
+  if (Array.isArray(f)) { if (f.length === 1) f = f[0]; else { const d = { files: f, title: titel, text }; if (pruef(d)) { try { await navigator.share(d); return true; } catch (e) { if (e.name === 'AbortError') return; } } toast('Die Bestätigung bitte danach getrennt schicken'); return teilen(f[0], titel, text); } }
   let d = { files: [f] }; if (titel) d.title = titel; if (text) d.text = text;
   if (!pruef(d) && f.type === 'application/json') d = { files: [new File([f], f.name + '.txt', { type: 'text/plain' })] };
   if (!pruef(d)) { if (istIos()) return hinweis('Teilen nicht möglich', 'Bitte die App über das Symbol auf dem Home-Bildschirm öffnen und noch einmal versuchen.'); return laden(f); }

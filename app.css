@@ -285,3 +285,4 @@ body:has(.tabs) .toast{bottom:calc(var(--tab-hoehe) + var(--a5) + env(safe-area-
 .doktitel-z{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.doktitel-z .doktitel{margin-top:0}
 .sig-dok{margin:0;padding:6px 12px;border-radius:var(--r-feld);background:var(--akz-hell);font-size:var(--gr-hilfe);border-left:6px solid var(--akz)}
 .sig-dok.einzug{background:var(--warn-hell);border-left-color:var(--warn)}
+.haekchen{display:flex;gap:12px;align-items:center;font-weight:600;cursor:pointer}.haekchen input{-webkit-appearance:checkbox;appearance:auto;width:26px;height:26px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--akz)}
