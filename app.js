@@ -158,7 +158,7 @@ const dateiOeffnen = (text, kl) => {
 };
 const istInstalliert = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const installTipp = () => !istInstalliert() && /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && h('div', { class: 'tipp' }, h('b', {}, 'Bitte zuerst installieren. '), 'In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Nur so bleiben die Daten sicher gespeichert und die App läuft ohne Netz.');
-const markenFuss = () => h('footer', { class: 'start-fuss' }, h('p', { class: 'fuss' }, `${MARKE.produkt} · Version 1.6.0 · ${PRO.stufe()}`), h('p', { class: 'fuss' }, `Ein Angebot von ${MARKE.dachmarke} · ${MARKE.botschaft}`));
+const markenFuss = () => h('footer', { class: 'start-fuss' }, h('p', { class: 'fuss' }, `${MARKE.produkt} · Version 1.6.1 · ${PRO.stufe()}`), h('p', { class: 'fuss' }, `Ein Angebot von ${MARKE.dachmarke} · ${MARKE.botschaft}`));
 
 async function zeigeHaupt(k) {
   await jetztSichern(); P = null; herkunft = k;
@@ -209,7 +209,7 @@ function seiteMehr() {
       h('div', { class: 'knopfzeile' }, dateiOeffnen('Sicherungsdatei öffnen'))),
     karte(h('h2', {}, 'Einsprechen und Texte'), h('p', { class: 'klein' }, 'Bei Mängeln, Bemerkungen und Vereinbarungen kannst du Text einsprechen. „Ordentlichen Text machen“ ordnet ihn.'), h('details', { class: 'ki' }, h('summary', {}, 'KI einrichten'), kiFelder())),
     karte(h('h2', {}, 'Basis und Pro'), h('p', {}, `Du nutzt die ${PRO.stufe()}.`), h('p', { class: 'klein' }, 'Eine Pro-Freischaltung per einmaligem Kauf ist geplant. Bis dahin sind alle Funktionen frei nutzbar.')),
-    karte(h('div', { class: 'ueber' }, markenZeichen('navigation'), h('div', { class: 'stapel-v' }, h('h2', {}, MARKE.produkt), h('p', { class: 'klein' }, `Version 1.6.0 · Ein Angebot von ${MARKE.dachmarke}`), h('p', { class: 'klein' }, MARKE.domain))),
+    karte(h('div', { class: 'ueber' }, markenZeichen('navigation'), h('div', { class: 'stapel-v' }, h('h2', {}, MARKE.produkt), h('p', { class: 'klein' }, `Version 1.6.1 · Ein Angebot von ${MARKE.dachmarke}`), h('p', { class: 'klein' }, MARKE.domain))),
       h('p', { class: 'slogan' }, MARKE.slogan2))
   ];
 }
@@ -451,7 +451,7 @@ function dokKarte(dok) {
       f.size > 18e6 && h('div', { class: 'tipp' }, 'Das PDF ist groß. Manche Postfächer nehmen nur bis 20 MB an. Apple Mail bietet dann „Mail Drop“ an.'),
       h('ol', { class: 'schritte' },
         h('li', {}, h('div', {}, adr.length ? [h('span', { class: 'adr' }, adr.join(', ')), knopf('Adressen kopieren', async () => { try { await navigator.clipboard.writeText(adr.join(', ')); toast('Adressen kopiert'); } catch (e) { hinweis('Bitte von Hand kopieren', adr.join(', ')); } })] : 'Keine E-Mail-Adresse eingetragen.')),
-        h('li', {}, h('div', {}, h('span', {}, 'PDF teilen, Mail auswählen, Adressen bei „An“ einsetzen, senden.'), knopf('Per E-Mail senden', () => teilen(f, betreff(q), mailtext(q)), 'pri gross', 'teilen')))),
+        h('li', {}, h('div', {}, h('span', {}, adr.length ? 'Tippe auf „Per E-Mail senden“. Die Adressen werden dabei automatisch kopiert. Mail auswählen, ins Feld „Kopie“ oder „An“ tippen, „Einsetzen“ wählen, senden.' : 'PDF teilen, Mail auswählen, Adresse eintragen, senden.'), knopf('Per E-Mail senden', () => mitAdressen(adr, () => teilen(f, betreff(q), mailtext(q))), 'pri gross', 'teilen')))),
       h('div', { class: 'knopfzeile' }, knopf('PDF ansehen', () => pdfAnsehen(dok)), knopf('PDF sichern', () => laden(f)), knopf('Neu erstellen', () => { delete pdfs[dok]; delete pdfDoks[dok]; malenHier(); }))));
   };
   if (pdfs[dok]) zeigePdf(); else box.append(knopf('PDF erstellen', los, 'pri gross'));
@@ -617,6 +617,16 @@ async function verweigert(x, dok) {
 }
 
 /* ---------- Teilen ---------- */
+/* Mail-Adressen lassen sich über das Teilen-Menü nicht vorbelegen. Darum werden sie beim Tippen auf „Per E-Mail senden“
+   gleich mitkopiert und können in Mail bei „Kopie“ oder „An“ eingesetzt werden. Das Kopieren startet vor dem Teilen,
+   noch im selben Fingertipp, sonst lässt das iPhone es nicht zu. */
+function mitAdressen(adr, weiter) {
+  let kopiert = null;
+  if (adr.length && navigator.clipboard && navigator.clipboard.writeText) kopiert = navigator.clipboard.writeText(adr.join(', ')).then(() => true, () => false);
+  const fertig = weiter();
+  if (!adr.length) return fertig;
+  return Promise.all([kopiert, fertig]).then(([ok]) => { if (ok) toast('Adressen kopiert: in Mail bei „Kopie“ einsetzen'); else hinweis('Adressen bitte von Hand eintragen', adr.join(', ')); });
+}
 const istIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 /* Auf iPhone und iPad immer über das Teilen-Menü („In Dateien sichern“): ein normaler Download öffnet dort eine Ansicht ohne Zurück. */
 async function laden(f) {
