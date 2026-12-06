@@ -66,7 +66,7 @@ function neuesProtokoll(art) {
     feststellungen: doks.flatMap(d => FESTSTELLUNGEN[d].map(t => ({ id: uid(), text: t, wert: '', fuer: d }))),
     vereinbarungen: '', schlusstext: SCHLUSS[doks[0]],
     vereinbarungenNeu: '', schlusstextNeu: SCHLUSS.einzug, ergaenzungen: '', fotosNeu: [],
-    verlauf: neuerVerlauf(art), unterschriften: {}, pdfZeiten: {}
+    verlauf: neuerVerlauf(art), unterschriften: {}, pdfZeiten: {}, versendet: {}
   };
 }
 
@@ -97,6 +97,7 @@ function pruefeProtokoll(x) {
   p.vereinbarungenNeu = s(x.vereinbarungenNeu); p.ergaenzungen = s(x.ergaenzungen); if (x.schlusstextNeu != null) p.schlusstextNeu = s(x.schlusstextNeu);
   if (Array.isArray(x.verlauf)) p.verlauf = liste(x.verlauf).map(o => ({ id: s(o.id) || uid(), ...felder(o, ['gruppe', 'text', 'ziel', 'auto', 'erledigt']) }));
   for (const d of dokumente(p)) { const z = x.pdfZeiten ? s(x.pdfZeiten[d]) : s(x.pdfZeit); if (z) p.pdfZeiten[d] = z; }
+  p.versendet = {}; for (const d of dokumente(p)) { const z = x.versendet ? s(x.versendet[d]) : ''; if (z) p.versendet[d] = z; }
   p.unterschriften = {};
   for (const [k, u] of Object.entries(x.unterschriften || {})) {
     const [pid, dok] = k.includes(':') ? k.split(':') : [k, p.art]; /* bis 1.0.0 ohne Schriftstück gespeichert */
@@ -130,7 +131,7 @@ function sicht(p, dok) {
     } else { q.ergaenzungen = ''; q.fotosNeu = []; }
   }
   q.schluessel.forEach(x => { delete x.anzahlNeu; });
-  ['mieteNeu', 'vereinbarungenNeu', 'schlusstextNeu', 'verlauf', 'pdfZeiten', 'geaendert'].forEach(k => { delete q[k]; });
+  ['mieteNeu', 'vereinbarungenNeu', 'schlusstextNeu', 'verlauf', 'pdfZeiten', 'versendet', 'geaendert'].forEach(k => { delete q[k]; });
   return q;
 }
 

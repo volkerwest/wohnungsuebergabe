@@ -90,6 +90,7 @@ const karte = (...k) => h('section', { class: 'karte' }, k);
 const gesperrt = dok => P && (dok && P.art === 'beides' ? dokSigniert(P, dok) : istUnterschrieben(P));
 const personDok = x => (x.rolle === 'Mieter (Einzug)' ? 'einzug' : x.rolle === 'Mieter (Auszug)' ? 'auszug' : null);
 const DOKNAME = { auszug: 'Abnahmeprotokoll', einzug: 'Übergabeprotokoll' };
+const DOKFUER = { auszug: 'Auszug · bisheriger Mieter', einzug: 'Einzug · neuer Mieter' };
 const UNTERTITEL = { auszug: 'Abnahme beim Auszug', einzug: 'Übergabe beim Einzug', beides: 'Abnahme und Übergabe' };
 const unterzeichner = (p, dok) => p.personen.filter(x => x.name && personGehoert(p, x, dok));
 const dokFertig = (p, dok) => { const l = unterzeichner(p, dok); return dokSigniert(p, dok) && l.every(x => p.unterschriften[x.id + ':' + dok]); };
@@ -158,7 +159,7 @@ const dateiOeffnen = (text, kl) => {
 };
 const istInstalliert = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const installTipp = () => !istInstalliert() && /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && h('div', { class: 'tipp' }, h('b', {}, 'Bitte zuerst installieren. '), 'In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Nur so bleiben die Daten sicher gespeichert und die App läuft ohne Netz.');
-const markenFuss = () => h('footer', { class: 'start-fuss' }, h('p', { class: 'fuss' }, `${MARKE.produkt} · Version 1.6.1 · ${PRO.stufe()}`), h('p', { class: 'fuss' }, `Ein Angebot von ${MARKE.dachmarke} · ${MARKE.botschaft}`));
+const markenFuss = () => h('footer', { class: 'start-fuss' }, h('p', { class: 'fuss' }, `${MARKE.produkt} · Version 1.7.0 · ${PRO.stufe()}`), h('p', { class: 'fuss' }, `Ein Angebot von ${MARKE.dachmarke} · ${MARKE.botschaft}`));
 
 async function zeigeHaupt(k) {
   await jetztSichern(); P = null; herkunft = k;
@@ -209,7 +210,7 @@ function seiteMehr() {
       h('div', { class: 'knopfzeile' }, dateiOeffnen('Sicherungsdatei öffnen'))),
     karte(h('h2', {}, 'Einsprechen und Texte'), h('p', { class: 'klein' }, 'Bei Mängeln, Bemerkungen und Vereinbarungen kannst du Text einsprechen. „Ordentlichen Text machen“ ordnet ihn.'), h('details', { class: 'ki' }, h('summary', {}, 'KI einrichten'), kiFelder())),
     karte(h('h2', {}, 'Basis und Pro'), h('p', {}, `Du nutzt die ${PRO.stufe()}.`), h('p', { class: 'klein' }, 'Eine Pro-Freischaltung per einmaligem Kauf ist geplant. Bis dahin sind alle Funktionen frei nutzbar.')),
-    karte(h('div', { class: 'ueber' }, markenZeichen('navigation'), h('div', { class: 'stapel-v' }, h('h2', {}, MARKE.produkt), h('p', { class: 'klein' }, `Version 1.6.1 · Ein Angebot von ${MARKE.dachmarke}`), h('p', { class: 'klein' }, MARKE.domain))),
+    karte(h('div', { class: 'ueber' }, markenZeichen('navigation'), h('div', { class: 'stapel-v' }, h('h2', {}, MARKE.produkt), h('p', { class: 'klein' }, `Version 1.7.0 · Ein Angebot von ${MARKE.dachmarke}`), h('p', { class: 'klein' }, MARKE.domain))),
       h('p', { class: 'slogan' }, MARKE.slogan2))
   ];
 }
@@ -304,9 +305,9 @@ function malen() {
 }
 async function entsperren(dok) {
   const nur = dok && P.art === 'beides';
-  if (!await frage('Protokoll entsperren?', `${nur ? 'Die Unterschriften auf dem ' + DOKNAME[dok] : 'Alle vorhandenen Unterschriften'} werden gelöscht. Danach muss neu unterschrieben werden.`, 'Unterschriften löschen', true)) return;
+  if (!await frage('Protokoll entsperren?', `${nur ? 'Die Unterschriften auf dem ' + DOKNAME[dok] : 'Alle vorhandenen Unterschriften'} werden gelöscht. Danach muss neu unterschrieben werden.${(nur ? P.versendet[dok] : Object.keys(P.versendet).length) ? ' Achtung: Das Protokoll wurde schon verschickt. Die Empfänger haben dann eine ältere Fassung.' : ''}`, 'Unterschriften löschen', true)) return;
   for (const k of Object.keys(P.unterschriften)) if (!nur || k.endsWith(':' + dok)) delete P.unterschriften[k];
-  if (nur) delete P.pdfZeiten[dok]; else P.pdfZeiten = {};
+  if (nur) { delete P.pdfZeiten[dok]; delete P.versendet[dok]; } else { P.pdfZeiten = {}; P.versendet = {}; }
   pdfs = {}; pdfDoks = {}; await speichern(true); malen();
 }
 const wegKnopf = (was, fn, dok) => !gesperrt(dok) && h('button', { type: 'button', class: 'rund weg', 'aria-label': was + ' entfernen', onclick: fn }, icon('weg'));
@@ -399,21 +400,25 @@ const ANSICHT = {
     offenes(),
     dokumente(P).map(dok => {
       const leute = P.personen.filter(x => personGehoert(P, x, dok) && (x.name || P.unterschriften[x.id + ':' + dok]));
-      return [
-        P.art === 'beides' && h('h2', { class: 'doktitel' }, DOKNAME[dok]),
+      const raus = P.versendet[dok];
+      return h('div', { class: 'dokblock' + (P.art === 'beides' ? ' ' + dok : '') },
+        P.art === 'beides' && h('div', { class: 'doktitel-z' }, h('h2', { class: 'doktitel' }, DOKNAME[dok]), h('span', { class: 'leise' }, DOKFUER[dok])),
         h('div', { class: 'knopfzeile' }, knopf(P.art === 'beides' ? DOKNAME[dok] + ' gemeinsam durchlesen' : 'Protokoll gemeinsam durchlesen', () => vorschau(dok), 'gross')),
         leute.map(x => {
           const u = P.unterschriften[x.id + ':' + dok]; let bild = null;
           if (u && !u.verweigert) { const c = h('canvas', { class: 'sig-klein', width: 900, height: Math.round(900 * u.verh) }); zeichneStriche(c.getContext('2d'), u.striche, c.width, c.height); bild = c; }
-          return karte(h('div', { class: 'karte-kopf' }, h('div', {}, h('h2', {}, x.name), h('span', { class: 'leise' }, x.rolle)), u && h('span', { class: 'pille ' + (u.verweigert ? 'warn' : 'ok') }, u.verweigert ? 'Verweigert' : 'Unterschrieben')),
+          return karte(h('div', { class: 'karte-kopf' }, h('div', {}, h('h2', {}, x.name), h('span', { class: 'leise' }, x.rolle + (P.art === 'beides' ? ' · für das ' + DOKNAME[dok] : ''))), u && h('span', { class: 'pille ' + (u.verweigert ? 'warn' : 'ok') }, u.verweigert ? 'Verweigert' : 'Unterschrieben')),
             bild, u && h('p', { class: 'klein' }, [u.ort, zeitDe(u.zeit)].filter(Boolean).join(', ') + (u.grund ? ' · ' + u.grund : '')),
+            u && !raus && h('div', { class: 'knopfzeile' }, knopf('Neu unterschreiben', () => unterschreiben(x, dok, true), '', 'stift'), knopf('Unterschrift löschen', () => unterschriftWeg(x, dok), 'gefahr')),
             !u && h('div', { class: 'knopfzeile' }, knopf('Unterschreiben', () => unterschreiben(x, dok), 'pri', 'stift'), knopf('Unterschrift verweigert', () => verweigert(x, dok))));
         }),
         !leute.length && h('p', { class: 'leer' }, 'Bitte zuerst unter „Beteiligte“ die Namen eintragen.'),
+        raus && h('div', { class: 'tipp neutral' }, icon('schloss'), h('span', {}, `Schon verschickt am ${zeitDe(raus)}. Die Unterschriften lassen sich hier nicht mehr einzeln ändern.`)),
         dokSigniert(P, dok) && h('div', { class: 'tipp' }, icon('schloss'), h('span', {}, P.art === 'beides' ? `Das ${DOKNAME[dok]} ist gesperrt. ` : 'Das Protokoll ist gesperrt, damit nach der Unterschrift nichts mehr geändert wird. '), knopf('Zum Ändern entsperren', () => entsperren(dok), 'klein-b'))
-      ];
+      );
     }),
-    !gesperrt() && h('p', { class: 'klein' }, P.art === 'beides' ? 'Mit der ersten Unterschrift werden Räume, Zähler und Mängel gesperrt. Angaben, die nur zur Übergabe gehören, bleiben offen, bis sie selbst unterschrieben ist.' : 'Mit der ersten Unterschrift wird das Protokoll gesperrt.')
+    !gesperrt() && h('p', { class: 'klein' }, P.art === 'beides' ? 'Mit der ersten Unterschrift werden Räume, Zähler und Mängel gesperrt. Angaben, die nur zur Übergabe gehören, bleiben offen, bis sie selbst unterschrieben ist.' : 'Mit der ersten Unterschrift wird das Protokoll gesperrt.'),
+    h('p', { class: 'klein' }, 'Eine falsche Unterschrift lässt sich löschen oder neu setzen, solange das Protokoll noch nicht per E-Mail verschickt ist.')
   ],
   versand: () => [
     dokumente(P).map(dokKarte),
@@ -451,7 +456,7 @@ function dokKarte(dok) {
       f.size > 18e6 && h('div', { class: 'tipp' }, 'Das PDF ist groß. Manche Postfächer nehmen nur bis 20 MB an. Apple Mail bietet dann „Mail Drop“ an.'),
       h('ol', { class: 'schritte' },
         h('li', {}, h('div', {}, adr.length ? [h('span', { class: 'adr' }, adr.join(', ')), knopf('Adressen kopieren', async () => { try { await navigator.clipboard.writeText(adr.join(', ')); toast('Adressen kopiert'); } catch (e) { hinweis('Bitte von Hand kopieren', adr.join(', ')); } })] : 'Keine E-Mail-Adresse eingetragen.')),
-        h('li', {}, h('div', {}, h('span', {}, adr.length ? 'Tippe auf „Per E-Mail senden“. Die Adressen werden dabei automatisch kopiert. Mail auswählen, ins Feld „Kopie“ oder „An“ tippen, „Einsetzen“ wählen, senden.' : 'PDF teilen, Mail auswählen, Adresse eintragen, senden.'), knopf('Per E-Mail senden', () => mitAdressen(adr, () => teilen(f, betreff(q), mailtext(q))), 'pri gross', 'teilen')))),
+        h('li', {}, h('div', {}, h('span', {}, adr.length ? 'Tippe auf „Per E-Mail senden“. Die Adressen werden dabei automatisch kopiert. Mail auswählen, ins Feld „Kopie“ oder „An“ tippen, „Einsetzen“ wählen, senden.' : 'PDF teilen, Mail auswählen, Adresse eintragen, senden.'), knopf('Per E-Mail senden', () => mitAdressen(adr, async () => { if (await teilen(f, betreff(q), mailtext(q)) === true && P && !P.versendet[dok]) { P.versendet[dok] = new Date().toISOString(); await speichern(true); } }), 'pri gross', 'teilen')))),
       h('div', { class: 'knopfzeile' }, knopf('PDF ansehen', () => pdfAnsehen(dok)), knopf('PDF sichern', () => laden(f)), knopf('Neu erstellen', () => { delete pdfs[dok]; delete pdfDoks[dok]; malenHier(); }))));
   };
   if (pdfs[dok]) zeigePdf(); else box.append(knopf('PDF erstellen', los, 'pri gross'));
@@ -566,7 +571,7 @@ async function pdfAnsehen(dok) {
 }
 
 /* ---------- Unterschrift ---------- */
-function unterschreiben(x, dok) {
+function unterschreiben(x, dok, ersetzen) {
   const striche = []; let akt = null, stiftDa = false, aktivId = null;
   const c = h('canvas', { class: 'sig', 'aria-label': 'Unterschriftsfeld' }), k = c.getContext('2d');
   const ok = h('button', { type: 'button', class: 'btn pri gross', disabled: true }, 'Unterschrift übernehmen');
@@ -602,12 +607,20 @@ function unterschreiben(x, dok) {
     delete P.pdfZeiten[dok]; delete pdfs[dok]; delete pdfDoks[dok]; await speichern(true); zu(); malenHier(); toast('Unterschrift gespeichert');
   });
   const huelle = h('div', { class: 'sig-huelle', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Unterschrift ' + x.name },
-    h('div', { class: 'sig-kopf' }, h('div', {}, h('h2', {}, x.name), h('span', {}, `${x.rolle} · ${DOKNAME[dok]} ${P.objekt.strasse}`)), h('button', { type: 'button', class: 'rund', 'aria-label': 'Schließen', onclick: async () => { if (!striche.length || await frage('Unterschrift verwerfen?', 'Die begonnene Unterschrift wird nicht gespeichert.', 'Verwerfen', true)) zu(); } }, icon('kreuz'))),
+    h('div', { class: 'sig-kopf' }, h('div', {}, h('h2', {}, x.name), h('span', {}, `${x.rolle} · ${P.objekt.strasse}`)), h('button', { type: 'button', class: 'rund', 'aria-label': 'Schließen', onclick: async () => { if (!striche.length || await frage('Unterschrift verwerfen?', 'Die begonnene Unterschrift wird nicht gespeichert.', 'Verwerfen', true)) zu(); } }, icon('kreuz'))),
+    h('p', { class: 'sig-dok' + (P.art === 'beides' ? ' ' + dok : '') }, h('b', {}, DOKNAME[dok]), P.art === 'beides' ? ' · ' + DOKFUER[dok] : '', ersetzen ? ' · ersetzt die bisherige Unterschrift' : ''),
     h('p', { class: 'sig-text' }, `Ich habe das ${DOKNAME[dok]} gelesen. Es gibt den festgestellten Zustand richtig wieder.`),
     h('div', { class: 'sig-feld' }, c, h('div', { class: 'sig-linie' }, 'Hier unterschreiben')),
     h('div', { class: 'sig-fuss' }, h('label', { class: 'sig-ort' }, 'Ort', ort), knopf('Löschen', () => { striche.length = 0; akt = null; neu(); ok.disabled = true; }), ok));
   document.documentElement.classList.add('fest'); document.body.append(huelle);
   const ro = new ResizeObserver(groesse); ro.observe(c); groesse();
+}
+/* Solange noch nicht verschickt: eine einzelne Unterschrift zurücknehmen, z. B. wenn auf dem falschen Protokoll unterschrieben wurde. */
+async function unterschriftWeg(x, dok) {
+  if (P.versendet[dok]) return hinweis('Schon verschickt', 'Dieses Protokoll ist schon verschickt. Die Unterschrift lässt sich hier nicht mehr ändern.');
+  if (!await frage('Unterschrift löschen?', `Die Unterschrift von ${x.name} auf dem ${DOKNAME[dok]} wird gelöscht. Danach kann neu unterschrieben werden.`, 'Löschen', true)) return;
+  delete P.unterschriften[x.id + ':' + dok];
+  delete P.pdfZeiten[dok]; delete pdfs[dok]; delete pdfDoks[dok]; await speichern(true); malenHier(); toast('Unterschrift gelöscht');
 }
 async function verweigert(x, dok) {
   const t = h('textarea', { rows: '3', 'aria-label': 'Grund', placeholder: 'Grund' });
@@ -638,7 +651,7 @@ async function teilen(f, titel, text) {
   let d = { files: [f] }; if (titel) d.title = titel; if (text) d.text = text;
   if (!pruef(d) && f.type === 'application/json') d = { files: [new File([f], f.name + '.txt', { type: 'text/plain' })] };
   if (!pruef(d)) { if (istIos()) return hinweis('Teilen nicht möglich', 'Bitte die App über das Symbol auf dem Home-Bildschirm öffnen und noch einmal versuchen.'); return laden(f); }
-  try { await navigator.share(d); } catch (e) {
+  try { await navigator.share(d); return true; } catch (e) {
     if (e.name === 'AbortError') return;
     if (istIos()) hinweis('Das Teilen-Menü ging nicht auf', 'Bitte noch einmal tippen.'); else laden(f);
   }
