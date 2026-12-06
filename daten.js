@@ -38,7 +38,7 @@ function neuerVerlauf(art) {
     ...st('Begehung', VERLAUF.ort),
     ...(art !== 'einzug' ? st('Abnahme', VERLAUF.auszug) : []),
     ...(art !== 'auszug' ? st('Übergabe', [...(art === 'beides' ? [['Angaben und Ergänzungen des neuen Mieters eintragen', 'uebergabe']] : []), ...VERLAUF.einzug]) : []),
-    ...st('Danach', [...VERLAUF.nachher, ...kaution.map(k => [k]), ...(art !== 'auszug' ? [['Wohnungsgeberbestätigung an neuen Mieter geben']] : [])])];
+    ...st('Danach', [...VERLAUF.nachher, ...kaution.map(k => [k]), ...(art !== 'auszug' ? [['Wohnungsgeberbestätigung an neuen Mieter geben', 'wgb', 'wgb']] : [])])];
 }
 /* Welche Schriftstücke gehören zum Protokoll? Beim gemeinsamen Termin sind es zwei. */
 const dokumente = p => (p.art === 'beides' ? ['auszug', 'einzug'] : [p.art]);
@@ -66,8 +66,33 @@ function neuesProtokoll(art) {
     feststellungen: doks.flatMap(d => FESTSTELLUNGEN[d].map(t => ({ id: uid(), text: t, wert: '', fuer: d }))),
     vereinbarungen: '', schlusstext: SCHLUSS[doks[0]],
     vereinbarungenNeu: '', schlusstextNeu: SCHLUSS.einzug, ergaenzungen: '', fotosNeu: [],
-    verlauf: neuerVerlauf(art), unterschriften: {}, pdfZeiten: {}, versendet: {}
+    verlauf: neuerVerlauf(art), unterschriften: {}, pdfZeiten: {}, versendet: {},
+    wgb: art !== 'auszug' ? neueWgb() : undefined
   };
+}
+/* Wohnungsgeberbestätigung nach § 19 Bundesmeldegesetz. Eigenes Schriftstück nur für den neuen Mieter, mit eigener Unterschrift. */
+const WGB_FELDER = ['geberName', 'geberAnschrift', 'eigentuemer', 'eigentuemerName', 'eigentuemerAnschrift', 'einzug', 'personen', 'aussteller', 'ausstellerName'];
+const neueWgb = () => ({ ...Object.fromEntries(WGB_FELDER.map(k => [k, ''])), eigentuemer: 'ja', aussteller: 'Wohnungsgeber', unterschrift: null });
+const hatWgb = p => p.art !== 'auszug';
+/* Leere Felder aus dem Protokoll füllen. Nimmt nie Angaben des bisherigen Mieters. */
+function wgbVorschlag(p) {
+  const verm = p.personen.find(x => x.rolle === 'Vermieter' && x.name) || p.personen.find(x => /Vermieter/.test(x.rolle) && x.name);
+  const neu = p.personen.filter(x => x.rolle === 'Mieter (Einzug)' && x.name).map(x => x.name.trim());
+  const geber = verm ? verm.name.trim() : '';
+  return { geberName: geber, geberAnschrift: verm ? verm.anschrift.trim() : '', einzug: (p.art === 'beides' ? p.mieteNeu.beginn : p.miete.beginn) || p.termin.datum, personen: neu.join('\n'), ausstellerName: geber };
+}
+function wgbVorbelegen(p, alles) {
+  if (!hatWgb(p) || p.wgb.unterschrift) return 0;
+  let n = 0;
+  for (const [k, v] of Object.entries(wgbVorschlag(p))) if (v && (alles || !p.wgb[k]) && p.wgb[k] !== v) { p.wgb[k] = v; n++; }
+  return n;
+}
+/* Nur was in die Bestätigung gehört: Wohnung, Vermieter und neue Mieter (für Versand und Gruß). */
+function wgbSicht(p) {
+  const w = JSON.parse(JSON.stringify(p.wgb));
+  return { art: 'wgb', objekt: { ...p.objekt }, termin: { datum: p.termin.datum, beginn: '', ende: '' }, wgb: w,
+    personen: p.personen.filter(x => x.rolle === 'Mieter (Einzug)' || /Vermieter/.test(x.rolle)).map(x => ({ ...x })),
+    zaehler: [], raeume: [], schluesselFotos: [], fotosNeu: [] };
 }
 
 /* Eingelesene Dateien auf das erwartete Format bringen. */
@@ -98,14 +123,23 @@ function pruefeProtokoll(x) {
   if (Array.isArray(x.verlauf)) p.verlauf = liste(x.verlauf).map(o => ({ id: s(o.id) || uid(), ...felder(o, ['gruppe', 'text', 'ziel', 'auto', 'erledigt']) }));
   for (const d of dokumente(p)) { const z = x.pdfZeiten ? s(x.pdfZeiten[d]) : s(x.pdfZeit); if (z) p.pdfZeiten[d] = z; }
   p.versendet = {}; for (const d of dokumente(p)) { const z = x.versendet ? s(x.versendet[d]) : ''; if (z) p.versendet[d] = z; }
+  const sigPruefen = u => ({
+    zeit: s(u.zeit), ort: s(u.ort), verweigert: !!u.verweigert, grund: s(u.grund), verh: Number(u.verh) || 0.4,
+    striche: (Array.isArray(u.striche) ? u.striche : []).map(z => (Array.isArray(z) ? z : []).filter(Array.isArray).map(q => [+q[0] || 0, +q[1] || 0, +q[2] || 0.5]))
+  });
+  if (hatWgb(p)) {
+    const w = x.wgb && typeof x.wgb === 'object' ? x.wgb : {};
+    p.wgb = { ...neueWgb(), ...Object.fromEntries(WGB_FELDER.filter(k => w[k] != null).map(k => [k, s(w[k])])), unterschrift: w.unterschrift && typeof w.unterschrift === 'object' ? sigPruefen(w.unterschrift) : null };
+    if (!['ja', 'nein'].includes(p.wgb.eigentuemer)) p.wgb.eigentuemer = 'ja';
+    for (const k of ['pdfZeiten', 'versendet']) { const z = x[k] ? s(x[k].wgb) : ''; if (z) p[k].wgb = z; }
+    /* Ältere Protokolle: Schritt im Verlauf mit der Bestätigung verknüpfen. */
+    p.verlauf.forEach(v => { if (v.text === 'Wohnungsgeberbestätigung an neuen Mieter geben' && !v.ziel) { v.ziel = 'wgb'; v.auto = 'wgb'; } });
+  } else delete p.wgb;
   p.unterschriften = {};
   for (const [k, u] of Object.entries(x.unterschriften || {})) {
     const [pid, dok] = k.includes(':') ? k.split(':') : [k, p.art]; /* bis 1.0.0 ohne Schriftstück gespeichert */
     if (!u || !p.personen.some(q => q.id === pid) || !dokumente(p).includes(dok)) continue;
-    p.unterschriften[pid + ':' + dok] = {
-      zeit: s(u.zeit), ort: s(u.ort), verweigert: !!u.verweigert, grund: s(u.grund), verh: Number(u.verh) || 0.4,
-      striche: (Array.isArray(u.striche) ? u.striche : []).map(z => (Array.isArray(z) ? z : []).filter(Array.isArray).map(q => [+q[0] || 0, +q[1] || 0, +q[2] || 0.5]))
-    };
+    p.unterschriften[pid + ':' + dok] = sigPruefen(u);
   }
   return p;
 }
@@ -131,7 +165,7 @@ function sicht(p, dok) {
     } else { q.ergaenzungen = ''; q.fotosNeu = []; }
   }
   q.schluessel.forEach(x => { delete x.anzahlNeu; });
-  ['mieteNeu', 'vereinbarungenNeu', 'schlusstextNeu', 'verlauf', 'pdfZeiten', 'versendet', 'geaendert'].forEach(k => { delete q[k]; });
+  ['mieteNeu', 'vereinbarungenNeu', 'schlusstextNeu', 'verlauf', 'pdfZeiten', 'versendet', 'geaendert', 'wgb'].forEach(k => { delete q[k]; });
   return q;
 }
 

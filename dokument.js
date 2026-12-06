@@ -5,6 +5,7 @@ const zeitDe = iso => { const d = new Date(iso); if (!iso || isNaN(d)) return ''
 const adresse = p => [p.objekt.strasse, [p.objekt.plz, p.objekt.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 
 async function bauDokument(p) {
+  if (p.art === 'wgb') return bauWgb(p);
   const b = [], fotos = []; let nrM = 0;
   const merke = async (ids, wo) => {
     const nrn = [];
@@ -75,6 +76,28 @@ async function bauDokument(p) {
   return b;
 }
 const nl = s => (s ? '\n' + s : '');
+const DOKTITEL = { auszug: 'Abnahmeprotokoll', einzug: 'Übergabeprotokoll', wgb: 'Wohnungsgeberbestätigung' };
+/* Wohnungsgeberbestätigung: Pflichtangaben nach § 19 Abs. 3 BMG, Hinweise nach §§ 17, 19 Abs. 6 und 54 BMG. */
+function bauWgb(p) {
+  const w = p.wgb, o = p.objekt, b = [], beauftragt = w.aussteller !== 'Wohnungsgeber';
+  const namen = w.personen.split('\n').map(x => x.trim()).filter(Boolean);
+  b.push({ t: 'titel', text: 'Wohnungsgeberbestätigung', sub: 'Bestätigung des Wohnungsgebers nach § 19 Bundesmeldegesetz (BMG)' });
+  b.push({ t: 'h', text: 'Wohnungsgeber' });
+  b.push({ t: 'kv', rows: [['Name', w.geberName || '–'], ['Anschrift', w.geberAnschrift || '–'],
+    ['Eigentümer', w.eigentuemer === 'nein' ? [w.eigentuemerName || '–', w.eigentuemerAnschrift].filter(Boolean).join(', ') : 'Der Wohnungsgeber ist zugleich Eigentümer der Wohnung.']] });
+  b.push({ t: 'h', text: 'Meldevorgang' });
+  b.push({ t: 'kv', rows: [['Art', 'Einzug'], ['Einzugsdatum', datumDe(w.einzug) || '–'], ['Anschrift der Wohnung', [adresse(p) || '–', o.wohnung, o.lage].filter(Boolean).join(', ')]] });
+  b.push({ t: 'h', text: 'Meldepflichtige Personen' });
+  if (namen.length) b.push({ t: 'table', cols: [['Nr.', 0.1], ['Familienname, Vorname', 0.9]], rows: namen.map((n, i) => [String(i + 1), n]) });
+  else b.push({ t: 'p', text: 'Noch keine Person eingetragen.' });
+  b.push({ t: 'p', text: `Hiermit wird bestätigt, dass ${namen.length > 1 ? 'die oben genannten Personen' : 'die oben genannte Person'}${w.einzug ? ' am ' + datumDe(w.einzug) : ''} in die oben genannte Wohnung eingezogen ${namen.length > 1 ? 'sind' : 'ist'}.${beauftragt ? ` Die Bestätigung wird im Auftrag des Wohnungsgebers ausgestellt.` : ''}` });
+  b.push({ t: 'h', text: 'Hinweise' });
+  b.push({ t: 'p', text: 'Wer eine Wohnung bezieht, muss sich innerhalb von zwei Wochen nach dem Einzug bei der Meldebehörde anmelden (§ 17 Abs. 1 BMG). Diese Bestätigung ist dabei vorzulegen.' });
+  b.push({ t: 'p', text: 'Es ist verboten, eine Wohnanschrift für eine Anmeldung einem Dritten anzubieten oder zur Verfügung zu stellen, obwohl ein tatsächlicher Bezug der Wohnung durch diesen weder stattfindet noch beabsichtigt ist (§ 19 Abs. 6 BMG). Ein Verstoß kann mit einer Geldbuße bis zu 50.000 Euro geahndet werden (§ 54 Abs. 1 und 3 BMG). Wer den Einzug nicht, nicht richtig oder nicht rechtzeitig bestätigt, handelt ebenfalls ordnungswidrig (§ 54 Abs. 2 Nr. 3 BMG).' });
+  b.push({ t: 'h', text: 'Unterschrift' });
+  b.push({ t: 'sign', items: [{ name: w.ausstellerName || w.geberName, rolle: beauftragt ? 'Im Auftrag des Wohnungsgebers' : 'Wohnungsgeber', u: w.unterschrift }] });
+  return b;
+}
 
 function zeichneStriche(k, striche, b, h) {
   k.lineCap = k.lineJoin = 'round'; k.strokeStyle = MARKE.tinte; k.fillStyle = MARKE.tinte;
@@ -118,7 +141,7 @@ async function bauPdfDok(p, meldung) {
       d.flaeche(L, y - 4, 34, 3, petrol); y += 8;
       absatz(b.text, 22, { fett: true }); absatz(b.sub, 11, { farbe: grau }); y += 10;
     } else if (b.t === 'h') {
-      if (b.seite) { d.neueSeite(); y = 56; } else { y += 14; platz(b.text === 'Unterschriften' ? 160 : 70); }
+      if (b.seite) { d.neueSeite(); y = 56; } else { y += 14; platz(b.text.startsWith('Unterschrift') ? 160 : 70); }
       absatz(b.text, 14, { fett: true, farbe: petrol }); y += 3;
     } else if (b.t === 'h2') {
       y += 8; platz(54); absatz(b.text, 11.5, { fett: true }); y += 1;
@@ -198,10 +221,10 @@ async function bauPdfDok(p, meldung) {
     d.text(L, d.H - 23, 'Prüfsumme ' + abdruck, 6, { farbe: MARKE.pdf.hauch });
     const dm = MARKE.domain; d.text(R - PDF_B.breite(dm, 6.5), d.H - 23, dm, 6.5, { farbe: grau });
   });
-  d.titel = `${p.art === 'auszug' ? 'Abnahmeprotokoll' : 'Übergabeprotokoll'} ${adresse(p)}`;
+  d.titel = `${DOKTITEL[p.art] || 'Übergabeprotokoll'} ${adresse(p)}`;
   return d;
 }
 function dateiname(p, endung) {
-  const s = `${p.termin.datum || heute()}_${p.art === 'auszug' ? 'Abnahmeprotokoll' : p.art === 'einzug' ? 'Uebergabeprotokoll' : 'Abnahme-und-Uebergabe'}_${p.objekt.strasse || 'Wohnung'}`;
+  const s = `${p.termin.datum || heute()}_${p.art === 'auszug' ? 'Abnahmeprotokoll' : p.art === 'einzug' ? 'Uebergabeprotokoll' : p.art === 'wgb' ? 'Wohnungsgeberbestaetigung' : 'Abnahme-und-Uebergabe'}_${p.objekt.strasse || 'Wohnung'}`;
   return s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/-+$/, '') + '.' + endung;
 }

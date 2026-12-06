@@ -87,13 +87,15 @@ function feld(label, obj, key, opt) {
 const reihe = (...k) => h('div', { class: 'reihe' }, k);
 const karte = (...k) => h('section', { class: 'karte' }, k);
 /* Beim gemeinsamen Termin sind Angaben nur für ein Schriftstück (dok) getrennt gesperrt. */
-const gesperrt = dok => P && (dok && P.art === 'beides' ? dokSigniert(P, dok) : istUnterschrieben(P));
+const gesperrt = dok => P && (dok === 'wgb' ? !!(P.wgb && P.wgb.unterschrift) : dok && P.art === 'beides' ? dokSigniert(P, dok) : istUnterschrieben(P));
 const personDok = x => (x.rolle === 'Mieter (Einzug)' ? 'einzug' : x.rolle === 'Mieter (Auszug)' ? 'auszug' : null);
-const DOKNAME = { auszug: 'Abnahmeprotokoll', einzug: 'Übergabeprotokoll' };
-const DOKFUER = { auszug: 'Auszug · bisheriger Mieter', einzug: 'Einzug · neuer Mieter' };
+const DOKNAME = { auszug: 'Abnahmeprotokoll', einzug: 'Übergabeprotokoll', wgb: 'Wohnungsgeberbestätigung' };
+const DOKFUER = { auszug: 'Auszug · bisheriger Mieter', einzug: 'Einzug · neuer Mieter', wgb: 'für die Anmeldung · neuer Mieter' };
 const UNTERTITEL = { auszug: 'Abnahme beim Auszug', einzug: 'Übergabe beim Einzug', beides: 'Abnahme und Übergabe' };
+/* Ansicht eines Schriftstücks für Vorschau, PDF und Versand. */
+const sichtVon = (p, dok) => (dok === 'wgb' ? wgbSicht(p) : sicht(p, dok));
 const unterzeichner = (p, dok) => p.personen.filter(x => x.name && personGehoert(p, x, dok));
-const dokFertig = (p, dok) => { const l = unterzeichner(p, dok); return dokSigniert(p, dok) && l.every(x => p.unterschriften[x.id + ':' + dok]); };
+const dokFertig = (p, dok) => { if (dok === 'wgb') return !!(p.wgb && p.wgb.unterschrift); const l = unterzeichner(p, dok); return dokSigniert(p, dok) && l.every(x => p.unterschriften[x.id + ':' + dok]); };
 
 /* ---------- Fotos ---------- */
 function fotoLeiste(ids, text, dok) {
@@ -159,7 +161,7 @@ const dateiOeffnen = (text, kl) => {
 };
 const istInstalliert = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const installTipp = () => !istInstalliert() && /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && h('div', { class: 'tipp' }, h('b', {}, 'Bitte zuerst installieren. '), 'In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Nur so bleiben die Daten sicher gespeichert und die App läuft ohne Netz.');
-const markenFuss = () => h('footer', { class: 'start-fuss' }, h('p', { class: 'fuss' }, `${MARKE.produkt} · Version 1.7.0 · ${PRO.stufe()}`), h('p', { class: 'fuss' }, `Ein Angebot von ${MARKE.dachmarke} · ${MARKE.botschaft}`));
+const markenFuss = () => h('footer', { class: 'start-fuss' }, h('p', { class: 'fuss' }, `${MARKE.produkt} · Version 1.8.0 · ${PRO.stufe()}`), h('p', { class: 'fuss' }, `Ein Angebot von ${MARKE.dachmarke} · ${MARKE.botschaft}`));
 
 async function zeigeHaupt(k) {
   await jetztSichern(); P = null; herkunft = k;
@@ -210,7 +212,7 @@ function seiteMehr() {
       h('div', { class: 'knopfzeile' }, dateiOeffnen('Sicherungsdatei öffnen'))),
     karte(h('h2', {}, 'Einsprechen und Texte'), h('p', { class: 'klein' }, 'Bei Mängeln, Bemerkungen und Vereinbarungen kannst du Text einsprechen. „Ordentlichen Text machen“ ordnet ihn.'), h('details', { class: 'ki' }, h('summary', {}, 'KI einrichten'), kiFelder())),
     karte(h('h2', {}, 'Basis und Pro'), h('p', {}, `Du nutzt die ${PRO.stufe()}.`), h('p', { class: 'klein' }, 'Eine Pro-Freischaltung per einmaligem Kauf ist geplant. Bis dahin sind alle Funktionen frei nutzbar.')),
-    karte(h('div', { class: 'ueber' }, markenZeichen('navigation'), h('div', { class: 'stapel-v' }, h('h2', {}, MARKE.produkt), h('p', { class: 'klein' }, `Version 1.7.0 · Ein Angebot von ${MARKE.dachmarke}`), h('p', { class: 'klein' }, MARKE.domain))),
+    karte(h('div', { class: 'ueber' }, markenZeichen('navigation'), h('div', { class: 'stapel-v' }, h('h2', {}, MARKE.produkt), h('p', { class: 'klein' }, `Version 1.8.0 · Ein Angebot von ${MARKE.dachmarke}`), h('p', { class: 'klein' }, MARKE.domain))),
       h('p', { class: 'slogan' }, MARKE.slogan2))
   ];
 }
@@ -262,8 +264,8 @@ async function importieren(datei) {
 }
 
 /* ---------- Protokoll ---------- */
-const ABSCHNITTE = [['verlauf', 'Verlauf'], ['daten', 'Wohnung und Termin'], ['personen', 'Beteiligte'], ['zaehler', 'Zählerstände'], ['raeume', 'Räume und Mängel'], ['schluessel', 'Schlüssel'], ['sonstiges', 'Feststellungen'], ['uebergabe', 'Übergabe an Nachmieter'], ['unterschrift', 'Unterschriften'], ['versand', 'PDF und E-Mail']];
-const abschnitte = () => ABSCHNITTE.filter(a => a[0] !== 'uebergabe' || P.art === 'beides');
+const ABSCHNITTE = [['verlauf', 'Verlauf'], ['daten', 'Wohnung und Termin'], ['personen', 'Beteiligte'], ['zaehler', 'Zählerstände'], ['raeume', 'Räume und Mängel'], ['schluessel', 'Schlüssel'], ['sonstiges', 'Feststellungen'], ['uebergabe', 'Übergabe an Nachmieter'], ['unterschrift', 'Unterschriften'], ['versand', 'PDF und E-Mail'], ['wgb', 'Wohnungsgeberbestätigung']];
+const abschnitte = () => ABSCHNITTE.filter(a => (a[0] !== 'uebergabe' || P.art === 'beides') && (a[0] !== 'wgb' || hatWgb(P)));
 function fertig(k) {
   const p = P;
   switch (k) {
@@ -277,6 +279,7 @@ function fertig(k) {
     case 'sonstiges': return p.feststellungen.every(f => f.wert);
     case 'unterschrift': return dokumente(p).every(d => dokFertig(p, d));
     case 'versand': return dokumente(p).every(d => p.pdfZeiten[d]);
+    case 'wgb': return !!(p.wgb && p.wgb.unterschrift && p.pdfZeiten.wgb);
   }
 }
 function schrittFertig(s) {
@@ -299,16 +302,17 @@ function malen() {
     h('header', { class: 'kopf' }, h('button', { type: 'button', class: 'rund', 'aria-label': 'Zurück', onclick: () => gehe() }, icon('zurueck')),
       h('div', { class: 'kopf-t' }, h('b', {}, P.objekt.strasse || ARTEN[P.art]), h('span', {}, UNTERTITEL[P.art])), h('span', { id: 'stand', class: 'stand' }, stand)),
     h('div', { class: 'rahmen' }, nav, h('main', { class: 'inhalt' }, h('h1', {}, ab[i][1]),
-      !['verlauf', 'uebergabe', 'unterschrift', 'versand'].includes(abschnitt) && gesperrt() && h('div', { class: 'tipp' }, icon('schloss'), h('span', {}, 'Das Protokoll ist unterschrieben und gesperrt. '), knopf('Zum Ändern entsperren', () => entsperren(), 'klein-b')),
+      !['verlauf', 'uebergabe', 'unterschrift', 'versand', 'wgb'].includes(abschnitt) && gesperrt() && h('div', { class: 'tipp' }, icon('schloss'), h('span', {}, 'Das Protokoll ist unterschrieben und gesperrt. '), knopf('Zum Ändern entsperren', () => entsperren(), 'klein-b')),
       inhalt, n && h('div', { class: 'weiter' }, h('button', { type: 'button', class: 'btn pri gross', onclick: () => gehe(P.id, n[0]) }, 'Weiter: ' + n[1], icon('weiter'))))));
   const a = nav.querySelector('.aktiv'); if (a) nav.scrollLeft = a.offsetLeft - 24;
 }
 async function entsperren(dok) {
   const nur = dok && P.art === 'beides';
-  if (!await frage('Protokoll entsperren?', `${nur ? 'Die Unterschriften auf dem ' + DOKNAME[dok] : 'Alle vorhandenen Unterschriften'} werden gelöscht. Danach muss neu unterschrieben werden.${(nur ? P.versendet[dok] : Object.keys(P.versendet).length) ? ' Achtung: Das Protokoll wurde schon verschickt. Die Empfänger haben dann eine ältere Fassung.' : ''}`, 'Unterschriften löschen', true)) return;
+  if (!await frage('Protokoll entsperren?', `${nur ? 'Die Unterschriften auf dem ' + DOKNAME[dok] : 'Alle vorhandenen Unterschriften'} werden gelöscht. Danach muss neu unterschrieben werden.${(nur ? P.versendet[dok] : dokumente(P).some(d => P.versendet[d])) ? ' Achtung: Das Protokoll wurde schon verschickt. Die Empfänger haben dann eine ältere Fassung.' : ''}`, 'Unterschriften löschen', true)) return;
   for (const k of Object.keys(P.unterschriften)) if (!nur || k.endsWith(':' + dok)) delete P.unterschriften[k];
-  if (nur) { delete P.pdfZeiten[dok]; delete P.versendet[dok]; } else { P.pdfZeiten = {}; P.versendet = {}; }
-  pdfs = {}; pdfDoks = {}; await speichern(true); malen();
+  const wp = pdfs.wgb, wd = pdfDoks.wgb;
+  if (nur) { delete P.pdfZeiten[dok]; delete P.versendet[dok]; } else for (const k of ['pdfZeiten', 'versendet']) P[k] = P[k].wgb ? { wgb: P[k].wgb } : {};
+  pdfs = wp ? { wgb: wp } : {}; pdfDoks = wd ? { wgb: wd } : {}; await speichern(true); malen();
 }
 const wegKnopf = (was, fn, dok) => !gesperrt(dok) && h('button', { type: 'button', class: 'rund weg', 'aria-label': was + ' entfernen', onclick: fn }, icon('weg'));
 async function entferne(liste, e, was, fotos) {
@@ -420,6 +424,37 @@ const ANSICHT = {
     !gesperrt() && h('p', { class: 'klein' }, P.art === 'beides' ? 'Mit der ersten Unterschrift werden Räume, Zähler und Mängel gesperrt. Angaben, die nur zur Übergabe gehören, bleiben offen, bis sie selbst unterschrieben ist.' : 'Mit der ersten Unterschrift wird das Protokoll gesperrt.'),
     h('p', { class: 'klein' }, 'Eine falsche Unterschrift lässt sich löschen oder neu setzen, solange das Protokoll noch nicht per E-Mail verschickt ist.')
   ],
+  wgb: () => {
+    const w = P.wgb, zu = gesperrt('wgb'), o = { dok: 'wgb' };
+    if (!zu && wgbVorbelegen(P)) speichern();
+    const x = { id: 'wgb', name: w.ausstellerName || w.geberName || 'Wohnungsgeber', rolle: w.aussteller }, u = w.unterschrift, raus = P.versendet.wgb;
+    let bild = null;
+    if (u) { const c = h('canvas', { class: 'sig-klein', width: 900, height: Math.round(900 * u.verh) }); zeichneStriche(c.getContext('2d'), u.striche, c.width, c.height); bild = c; }
+    const eigen = wahl([['ja', 'Ja'], ['nein', 'Nein']], w, 'eigentuemer', 'Wohnungsgeber ist Eigentümer', 'wgb');
+    eigen.addEventListener('gewaehlt', () => malenHier());
+    return [
+      h('p', { class: 'leise' }, 'Die Bestätigung braucht der neue Mieter für die Anmeldung beim Bürgeramt (§ 19 Bundesmeldegesetz). Sie enthält keine Angaben zum bisherigen Mieter.'),
+      zu && h('div', { class: 'tipp' }, icon('schloss'), h('span', {}, 'Die Bestätigung ist unterschrieben und gesperrt. Zum Ändern unten die Unterschrift löschen.')),
+      karte(h('h2', {}, 'Wohnungsgeber'), h('p', { class: 'klein' }, 'Wohnungsgeber ist, wer die Wohnung vermietet.'),
+        feld('Name', w, 'geberName', { gross: 'words', roh: true, ...o }), feld('Anschrift', w, 'geberAnschrift', { gross: 'words', platz: 'Straße, PLZ Ort', ...o }),
+        h('div', { class: 'fest' }, h('span', {}, 'Ist der Wohnungsgeber auch Eigentümer der Wohnung?'), eigen),
+        w.eigentuemer === 'nein' && [feld('Name des Eigentümers', w, 'eigentuemerName', { gross: 'words', roh: true, ...o }), feld('Anschrift des Eigentümers', w, 'eigentuemerAnschrift', { gross: 'words', ...o })]),
+      karte(h('h2', {}, 'Einzug'), feld('Einzugsdatum', w, 'einzug', { typ: 'date', ...o }),
+        h('div', { class: 'feld' }, h('span', { class: 'klein' }, 'Anschrift der Wohnung'), h('b', {}, [adresse(P), [P.objekt.wohnung, P.objekt.lage].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || 'Bitte unter „Wohnung und Termin“ eintragen.')),
+        feld('Wer zieht ein? (eine Person pro Zeile, auch Kinder)', w, 'personen', { typ: 'lang', zeilen: 4, platz: 'Familienname, Vorname', ...o })),
+      karte(h('h2', {}, 'Wer unterschreibt?'), reihe(feld('Unterschrift als', w, 'aussteller', { auswahl: ['Wohnungsgeber', 'Beauftragte Person (z. B. Verwaltung)'], nach: () => malenHier(), ...o }), feld('Name', w, 'ausstellerName', { gross: 'words', roh: true, ...o })),
+        !zu && h('div', { class: 'knopfzeile' }, knopf('Aus dem Protokoll übernehmen', async () => { if (!await frage('Angaben übernehmen?', 'Vermieter, Einzugsdatum und neue Mieter werden aus dem Protokoll neu eingesetzt. Eigene Änderungen an diesen Feldern gehen verloren.', 'Übernehmen')) return; wgbVorbelegen(P, true); await speichern(true); malenHier(); toast('Übernommen'); }))),
+      karte(h('div', { class: 'karte-kopf' }, h('div', {}, h('h2', {}, x.name), h('span', { class: 'leise' }, x.rolle)), u && h('span', { class: 'pille ok' }, 'Unterschrieben')),
+        bild, u && h('p', { class: 'klein' }, [u.ort, zeitDe(u.zeit)].filter(Boolean).join(', ')),
+        h('div', { class: 'knopfzeile' },
+          knopf('Bestätigung durchlesen', () => vorschau('wgb')),
+          !u && knopf('Unterschreiben', () => { if (!(w.ausstellerName || w.geberName)) return hinweis('Name fehlt', 'Bitte zuerst den Namen des Wohnungsgebers eintragen.'); unterschreiben(x, 'wgb'); }, 'pri', 'stift'),
+          u && !raus && knopf('Neu unterschreiben', () => unterschreiben(x, 'wgb', true), '', 'stift'),
+          u && !raus && knopf('Unterschrift löschen', () => unterschriftWeg(x, 'wgb'), 'gefahr')),
+        raus && h('div', { class: 'tipp neutral' }, icon('schloss'), h('span', {}, `Schon verschickt am ${zeitDe(raus)}.`), knopf('Trotzdem ändern', async () => { if (!await frage('Bestätigung ändern?', 'Die Unterschrift wird gelöscht. Der neue Mieter hat dann eine ältere Fassung.', 'Unterschrift löschen', true)) return; P.wgb.unterschrift = null; delete P.pdfZeiten.wgb; delete P.versendet.wgb; delete pdfs.wgb; delete pdfDoks.wgb; await speichern(true); malenHier(); }, 'klein-b'))),
+      dokKarte('wgb')
+    ];
+  },
   versand: () => [
     dokumente(P).map(dokKarte),
     karte(h('h2', {}, 'Weitergeben und sichern'), h('p', { class: 'klein' }, 'Die Sicherungsdatei enthält alles samt Fotos. Damit wechselt das Protokoll zum Beispiel per AirDrop vom iPhone aufs iPad: dort „Datei öffnen“ tippen.'),
@@ -436,15 +471,15 @@ const ANSICHT = {
 let pdfs = {}, pdfDoks = {};
 /* Ein Schriftstück: PDF erstellen und nur an die verschicken, die es betrifft. */
 function dokKarte(dok) {
-  const box = h('div', {}), q = sicht(P, dok);
+  const box = h('div', {}), q = sichtVon(P, dok);
   const adr = q.personen.filter(x => /@/.test(x.email)).map(x => x.email.trim()).filter((e, i, a) => a.indexOf(e) === i);
   const ohne = q.personen.filter(x => x.name && !/@/.test(x.email)).map(x => x.name);
   const los = async () => {
     const kn = box.querySelector('button'); if (kn) kn.disabled = true; const p = P;
     const m = h('p', { class: 'leise', role: 'status' }, 'PDF wird erstellt …'); box.append(m);
     try {
-      await jetztSichern(); const v = sicht(p, dok);
-      const d = await bauPdfDok(v, t => { m.textContent = 'PDF wird erstellt: ' + t; }); if (P !== p || abschnitt !== 'versand') return;
+      await jetztSichern(); const v = sichtVon(p, dok);
+      const d = await bauPdfDok(v, t => { m.textContent = 'PDF wird erstellt: ' + t; }); if (P !== p || abschnitt !== (dok === 'wgb' ? 'wgb' : 'versand')) return;
       const blob = d.fertig(d.titel); pdfDoks[dok] = d;
       pdfs[dok] = new File([blob], dateiname(v, 'pdf'), { type: 'application/pdf' });
       P.pdfZeiten[dok] = new Date().toISOString(); await speichern(true); zeigePdf();
@@ -460,8 +495,8 @@ function dokKarte(dok) {
       h('div', { class: 'knopfzeile' }, knopf('PDF ansehen', () => pdfAnsehen(dok)), knopf('PDF sichern', () => laden(f)), knopf('Neu erstellen', () => { delete pdfs[dok]; delete pdfDoks[dok]; malenHier(); }))));
   };
   if (pdfs[dok]) zeigePdf(); else box.append(knopf('PDF erstellen', los, 'pri gross'));
-  return karte(h('h2', {}, P.art === 'beides' ? DOKNAME[dok] + (dok === 'auszug' ? ' für den bisherigen Mieter' : ' für den neuen Mieter') : 'Protokoll verschicken'),
-    !dokFertig(P, dok) && h('div', { class: 'tipp' }, 'Es fehlen noch Unterschriften. Das PDF lässt sich trotzdem als Entwurf erstellen.'),
+  return karte(h('h2', {}, dok === 'wgb' ? 'Bestätigung verschicken' : P.art === 'beides' ? DOKNAME[dok] + (dok === 'auszug' ? ' für den bisherigen Mieter' : ' für den neuen Mieter') : 'Protokoll verschicken'),
+    !dokFertig(P, dok) && h('div', { class: 'tipp' }, dok === 'wgb' ? 'Die Unterschrift fehlt noch. Das PDF lässt sich trotzdem als Entwurf erstellen.' : 'Es fehlen noch Unterschriften. Das PDF lässt sich trotzdem als Entwurf erstellen.'),
     ohne.length > 0 && h('div', { class: 'tipp' }, 'Ohne E-Mail-Adresse: ' + ohne.join(', ')),
     box, h('div', { class: 'knopfzeile' }, knopf('Text-Vorschau', () => vorschau(dok))));
 }
@@ -477,12 +512,13 @@ async function alsBeides() {
   const alt = P.verlauf; P.art = 'beides';
   P.feststellungen.push(...FESTSTELLUNGEN.einzug.map(t => ({ id: uid(), text: t, wert: '', fuer: 'einzug' })));
   if (!P.personen.some(x => x.rolle === 'Mieter (Einzug)')) P.personen.push(neuePerson('Mieter (Einzug)'));
+  if (!P.wgb) P.wgb = neueWgb();
   P.verlauf = neuerVerlauf('beides'); P.verlauf.forEach(s => { const a = alt.find(x => x.text === s.text); if (a) s.erledigt = a.erledigt; });
   P.verlauf.push(...alt.filter(x => x.gruppe === 'Eigene Schritte')); P.pdfZeiten = {}; pdfs = {};
   await speichern(true); malen();
 }
 const betreff = q => `${DOKNAME[q.art]} ${adresse(q)}, ${datumDe(q.termin.datum)}`;
-const mailtext = q => `Guten Tag,\n\nanbei das ${DOKNAME[q.art]} der Wohnung ${adresse(q)} vom ${datumDe(q.termin.datum)}.\n\nMit freundlichen Grüßen\n${q.personen.filter(x => x.rolle === 'Vermieter' && x.name).map(x => x.name).join(' und ')}`;
+const mailtext = q => `Guten Tag,\n\nanbei ${q.art === 'wgb' ? 'die' : 'das'} ${DOKNAME[q.art]} der Wohnung ${adresse(q)} vom ${datumDe(q.termin.datum)}.\n\nMit freundlichen Grüßen\n${q.personen.filter(x => x.rolle === 'Vermieter' && x.name).map(x => x.name).join(' und ')}`;
 
 function wahl(werte, obj, key, name, dok) {
   const g = h('div', { class: 'wahl', role: 'group', 'aria-label': name });
@@ -520,14 +556,14 @@ function raumKarte(r) {
 }
 function malenHier() { const y = scrollY; malen(); scrollTo(0, y); }
 function offenes() {
-  const l = abschnitte().filter(([k]) => !['verlauf', 'unterschrift', 'versand'].includes(k) && !fertig(k));
+  const l = abschnitte().filter(([k]) => !['verlauf', 'unterschrift', 'versand', 'wgb'].includes(k) && !fertig(k));
   return !gesperrt() && l.length ? h('div', { class: 'tipp' }, h('span', {}, 'Noch nicht vollständig: '), l.map(([k, t]) => knopf(t, () => gehe(P.id, k), 'klein-b'))) : null;
 }
 
 /* ---------- Vorschau ---------- */
 async function vorschau(dok) {
   await jetztSichern();
-  const bl = await bauDokument(sicht(P, dok)), k = h('div', { class: 'blatt' });
+  const bl = await bauDokument(sichtVon(P, dok)), k = h('div', { class: 'blatt' });
   for (const b of bl) {
     if (b.t === 'titel') k.append(h('h1', {}, b.text), h('p', { class: 'leise' }, b.sub));
     else if (b.t === 'h') k.append(h('h2', {}, b.text));
@@ -558,7 +594,7 @@ async function pdfAnsehen(dok) {
   document.querySelector('.dlg.seitig .dlg-akt').prepend(leiste);
   (async () => {
     try {
-      const d = pdfDoks[dok] || await bauPdfDok(sicht(p, dok), t => { m.textContent = 'Wird aufgebaut: ' + t; });
+      const d = pdfDoks[dok] || await bauPdfDok(sichtVon(p, dok), t => { m.textContent = 'Wird aufgebaut: ' + t; });
       for (let i = 0; i < d.seiten.length && !weg; i++) {
         m.textContent = `Seite ${i + 1} von ${d.seiten.length} …`;
         const u = URL.createObjectURL(await d.seiteAlsBild(i, 1400)); urls.push(u);
@@ -603,13 +639,14 @@ function unterschreiben(x, dok, ersetzen) {
   const zu = () => { huelle.remove(); ro.disconnect(); document.documentElement.classList.remove('fest'); };
   ok.addEventListener('click', async () => {
     ok.disabled = true;
-    P.unterschriften[x.id + ':' + dok] = { zeit: new Date().toISOString(), ort: ort.value.trim(), striche, verh, verweigert: false, grund: '' };
+    const u = { zeit: new Date().toISOString(), ort: ort.value.trim(), striche, verh, verweigert: false, grund: '' };
+    if (dok === 'wgb') P.wgb.unterschrift = u; else P.unterschriften[x.id + ':' + dok] = u;
     delete P.pdfZeiten[dok]; delete pdfs[dok]; delete pdfDoks[dok]; await speichern(true); zu(); malenHier(); toast('Unterschrift gespeichert');
   });
   const huelle = h('div', { class: 'sig-huelle', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Unterschrift ' + x.name },
     h('div', { class: 'sig-kopf' }, h('div', {}, h('h2', {}, x.name), h('span', {}, `${x.rolle} · ${P.objekt.strasse}`)), h('button', { type: 'button', class: 'rund', 'aria-label': 'Schließen', onclick: async () => { if (!striche.length || await frage('Unterschrift verwerfen?', 'Die begonnene Unterschrift wird nicht gespeichert.', 'Verwerfen', true)) zu(); } }, icon('kreuz'))),
-    h('p', { class: 'sig-dok' + (P.art === 'beides' ? ' ' + dok : '') }, h('b', {}, DOKNAME[dok]), P.art === 'beides' ? ' · ' + DOKFUER[dok] : '', ersetzen ? ' · ersetzt die bisherige Unterschrift' : ''),
-    h('p', { class: 'sig-text' }, `Ich habe das ${DOKNAME[dok]} gelesen. Es gibt den festgestellten Zustand richtig wieder.`),
+    h('p', { class: 'sig-dok' + (P.art === 'beides' || dok === 'wgb' ? ' ' + dok : '') }, h('b', {}, DOKNAME[dok]), P.art === 'beides' || dok === 'wgb' ? ' · ' + DOKFUER[dok] : '', ersetzen ? ' · ersetzt die bisherige Unterschrift' : ''),
+    h('p', { class: 'sig-text' }, dok === 'wgb' ? 'Ich bestätige den Einzug der genannten Personen in diese Wohnung. Die Angaben sind richtig.' : `Ich habe das ${DOKNAME[dok]} gelesen. Es gibt den festgestellten Zustand richtig wieder.`),
     h('div', { class: 'sig-feld' }, c, h('div', { class: 'sig-linie' }, 'Hier unterschreiben')),
     h('div', { class: 'sig-fuss' }, h('label', { class: 'sig-ort' }, 'Ort', ort), knopf('Löschen', () => { striche.length = 0; akt = null; neu(); ok.disabled = true; }), ok));
   document.documentElement.classList.add('fest'); document.body.append(huelle);
@@ -618,8 +655,8 @@ function unterschreiben(x, dok, ersetzen) {
 /* Solange noch nicht verschickt: eine einzelne Unterschrift zurücknehmen, z. B. wenn auf dem falschen Protokoll unterschrieben wurde. */
 async function unterschriftWeg(x, dok) {
   if (P.versendet[dok]) return hinweis('Schon verschickt', 'Dieses Protokoll ist schon verschickt. Die Unterschrift lässt sich hier nicht mehr ändern.');
-  if (!await frage('Unterschrift löschen?', `Die Unterschrift von ${x.name} auf dem ${DOKNAME[dok]} wird gelöscht. Danach kann neu unterschrieben werden.`, 'Löschen', true)) return;
-  delete P.unterschriften[x.id + ':' + dok];
+  if (!await frage('Unterschrift löschen?', `Die Unterschrift von ${x.name} auf ${dok === 'wgb' ? 'der' : 'dem'} ${DOKNAME[dok]} wird gelöscht. Danach kann ${dok === 'wgb' ? 'wieder geändert und ' : ''}neu unterschrieben werden.`, 'Löschen', true)) return;
+  if (dok === 'wgb') P.wgb.unterschrift = null; else delete P.unterschriften[x.id + ':' + dok];
   delete P.pdfZeiten[dok]; delete pdfs[dok]; delete pdfDoks[dok]; await speichern(true); malenHier(); toast('Unterschrift gelöscht');
 }
 async function verweigert(x, dok) {
